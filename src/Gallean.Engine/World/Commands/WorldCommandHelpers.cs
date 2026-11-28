@@ -287,6 +287,20 @@ internal static class WorldCommandHelpers
             encounterPosition);
     }
 
+    public static List<WorldEvent> CreateSiteVisitEvents(WorldStack stack, WorldSite site, IEngineContext context)
+    {
+        (WorldUnit leader, _, UnitDefinition leaderDefinition) = stack.GetLeader(context.Definitions);
+
+        if (leader.IsAlive && leaderDefinition.LeaderCategory != UnitLeaderCategory.Thief)
+        {
+            return [new WorldSiteVisitedEvent(stack.Id, site.Id)];
+        }
+        else
+        {
+            return [];
+        }
+    }
+
     public static List<WorldEvent> CreateDestroyIllusionEvents(WorldStack stack, WorldStack illusion, IEngineContext context)
     {
         StackStats stackStats = context.UnitStats.GetWorldStackStats(stack);
@@ -310,24 +324,20 @@ internal static class WorldCommandHelpers
         StackStats stackStats = context.UnitStats.GetWorldStackStats(stack);
         int actionCost = WorldMovementCalculator.GetActionCost(stackStats, context.Globals);
         int movementPoints = Math.Max(0, stack.MovementPoints - actionCost);
-        (_, _, UnitDefinition leaderDefinition) = stack.GetLeader(context.Definitions);
 
         List<WorldEvent> events = [new WorldStackMovementConsumedEvent(stack.Id, movementPoints)];
 
-        if (leaderDefinition.Category != UnitCategory.Illusion)
+        if (enemyStack is not null)
         {
-            if (enemyStack is not null)
-            {
-                BattleState battleState = CreateStackBattleState(state, stack, enemyStack, context);
+            BattleState battleState = CreateStackBattleState(state, stack, enemyStack, context);
 
-                events.Add(new WorldStackBattleStartedEvent(stack.Id, enemyStack.Id, enemyStack.Position, battleState, IsDuel: false));
-            }
-            else if (enemyFortification is not null)
-            {
-                BattleState battleState = CreateGarrisonBattleState(state, stack, enemyFortification, context);
+            events.Add(new WorldStackBattleStartedEvent(stack.Id, enemyStack.Id, enemyStack.Position, battleState, IsDuel: false));
+        }
+        else if (enemyFortification is not null)
+        {
+            BattleState battleState = CreateGarrisonBattleState(state, stack, enemyFortification, context);
 
-                events.Add(new WorldFortificationBattleStartedEvent(stack.Id, enemyFortification.Id, enemyFortification.Entrance, battleState));
-            }
+            events.Add(new WorldFortificationBattleStartedEvent(stack.Id, enemyFortification.Id, enemyFortification.Entrance, battleState));
         }
 
         return events;
@@ -628,7 +638,7 @@ internal static class WorldCommandHelpers
             consumed = LeaderEquipmentCalculator.IsConsumable(definition.Category);
         }
 
-        return new WorldItemUsedEvent(stack.Id, equippedItem, remainingCharges, consumed);
+        return new WorldItemUsedEvent(new WorldUnitGroup.Stack(stack.Id), equippedItem, remainingCharges, consumed);
     }
 
     public static UnitGrid<WorldUnit> BuildSurvivingGrid(

@@ -4,10 +4,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
 
 namespace Gallean.Client;
 
-internal sealed class AnimatedTextBlock : OutlinedTextBlock
+internal sealed partial class AnimatedTextBlock : OutlinedTextBlock
 {
     private const double FadeStart = 0.15;
     private const double FadeLength = 0.45;
@@ -30,21 +31,6 @@ internal sealed class AnimatedTextBlock : OutlinedTextBlock
     private static readonly TimeSpan SmokeTail = TimeSpan.FromSeconds(2.4);
     private static readonly TimeSpan SmokeFade = TimeSpan.FromSeconds(1.2);
 
-    public static readonly StyledProperty<AnimatedTextReveal?> RevealProperty =
-        AvaloniaProperty.Register<AnimatedTextBlock, AnimatedTextReveal?>(nameof(Reveal));
-
-    public static readonly StyledProperty<TimeSpan> RevealDelayProperty =
-        AvaloniaProperty.Register<AnimatedTextBlock, TimeSpan>(nameof(RevealDelay));
-
-    public static readonly StyledProperty<Color> GlowColorProperty =
-        AvaloniaProperty.Register<AnimatedTextBlock, Color>(nameof(GlowColor));
-
-    public static readonly StyledProperty<Color> SmokeColorProperty =
-        AvaloniaProperty.Register<AnimatedTextBlock, Color>(nameof(SmokeColor));
-
-    public static readonly DirectProperty<AnimatedTextBlock, TimeSpan> RevealEndProperty =
-        AvaloniaProperty.RegisterDirect<AnimatedTextBlock, TimeSpan>(nameof(RevealEnd), block => block.RevealEnd);
-
     private IReadOnlyList<AnimatedTextSegment> segments = [];
     private TextLayout? segmentLayout;
     private TimeSpan revealSpan;
@@ -63,35 +49,23 @@ internal sealed class AnimatedTextBlock : OutlinedTextBlock
         ClipToBoundsProperty.OverrideDefaultValue<AnimatedTextBlock>(false);
     }
 
-    public AnimatedTextReveal? Reveal
-    {
-        get => GetValue(RevealProperty);
-        set => SetValue(RevealProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial AnimatedTextReveal? Reveal { get; set; }
 
-    public TimeSpan RevealDelay
-    {
-        get => GetValue(RevealDelayProperty);
-        set => SetValue(RevealDelayProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial TimeSpan RevealDelay { get; set; }
 
-    public Color GlowColor
-    {
-        get => GetValue(GlowColorProperty);
-        set => SetValue(GlowColorProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = true)]
+    public partial bool IsSkippable { get; set; }
 
-    public Color SmokeColor
-    {
-        get => GetValue(SmokeColorProperty);
-        set => SetValue(SmokeColorProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial Color GlowColor { get; set; }
 
-    public TimeSpan RevealEnd
-    {
-        get;
-        private set => SetAndRaise(RevealEndProperty, ref field, value);
-    }
+    [GeneratedStyledProperty]
+    public partial Color SmokeColor { get; set; }
+
+    [GeneratedDirectProperty]
+    public partial TimeSpan RevealEnd { get; private set; }
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
@@ -407,16 +381,24 @@ internal sealed class AnimatedTextBlock : OutlinedTextBlock
 
     private void OnTopLevelPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!IsAnimationComplete())
+        if (IsSkippable && !IsAnimationComplete() && !IsButtonPress(e))
         {
             e.Handled = true;
             CompleteAnimation();
         }
     }
 
+    private static bool IsButtonPress(PointerPressedEventArgs e)
+    {
+        Visual? source = e.Source as Visual;
+        Button? button = source?.FindAncestorOfType<Button>(includeSelf: true);
+
+        return button is not null;
+    }
+
     private void OnTopLevelKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!IsAnimationComplete())
+        if (IsSkippable && !IsAnimationComplete())
         {
             e.Handled = true;
             CompleteAnimation();

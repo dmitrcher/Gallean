@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.Input;
 
 namespace Gallean.Client;
 
@@ -14,11 +15,22 @@ internal sealed partial class BuildingTabView : UserControl
         InitializeComponent();
     }
 
-    private static void PlaceDetails(CustomPopupPlacement placement)
+    private BuildingTabViewModel ViewModel => (BuildingTabViewModel)DataContext!;
+
+    private void OnSceneTapped(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+
+        ViewModel.ShowUiCommand.Execute(null);
+    }
+
+    // Popup placement callbacks must be instance methods: the XAML compiler binds them to the view, and Mono (Android)
+    // then passes the view instead of the placement to a static method.
+    private void PlaceDetails(CustomPopupPlacement placement)
     {
         placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.SlideY;
 
-        double factor = UiScaleDecorator.GetScalingFactor(placement.Target);
+        double factor = UiScaleDecorator.GetFactor(placement.Target);
 
         if (FitsOnRight(placement, DetailsGap * factor))
         {

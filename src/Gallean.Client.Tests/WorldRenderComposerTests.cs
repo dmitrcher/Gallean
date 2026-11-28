@@ -14,7 +14,8 @@ public sealed class WorldRenderComposerTests
             state.TurnInfo.CurrentPlayerId,
             Cursor: cursor,
             FogEnabled: fogEnabled,
-            Animation: null);
+            Animation: null,
+            IsPlayingEvent: false);
     }
 
     private static WorldRenderState Compose(
@@ -557,12 +558,7 @@ public sealed class WorldRenderComposerTests
                 Position: new WorldPosition(2, 2),
                 Depth: 1423,
                 Footprint: ruin.Footprint,
-                AssetKey: new AssetAnimationKey.Ruin(IsLooted: true, 2)),
-            new RuinBanner(
-                Position: new WorldPosition(2, 2),
-                Depth: 133990,
-                Footprint: ruin.Footprint,
-                AssetKey: new AssetSpriteKey.RuinBanner(IsLooted: true))
+                AssetKey: new AssetAnimationKey.Ruin(IsLooted: true, 2))
         }));
     }
 
@@ -1099,6 +1095,79 @@ public sealed class WorldRenderComposerTests
     }
 
     [Test]
+    public void MountainCloudsTest()
+    {
+        IGameDefinitionProvider definitions = new TestGameDefinitionProviderBuilder().Build();
+
+        WorldMap map = TestHelpers.SimpleMap(12, 12);
+
+        WorldPlayer human = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        WorldMountain cloudedMountain = new(
+            Id: new WorldMountainId(1),
+            Footprint: new WorldFootprint(new WorldPosition(1, 1), 5, 5),
+            Race: WorldRace.Neutral,
+            Variant: new WorldObjectVariant(2));
+
+        WorldMountain clearMountain = new(
+            Id: new WorldMountainId(2),
+            Footprint: new WorldFootprint(new WorldPosition(0, 0), 5, 5),
+            Race: WorldRace.Neutral,
+            Variant: new WorldObjectVariant(3));
+
+        WorldMountain smallMountain = new(
+            Id: new WorldMountainId(3),
+            Footprint: new WorldFootprint(new WorldPosition(2, 0), 1, 1),
+            Race: WorldRace.Neutral,
+            Variant: new WorldObjectVariant(0));
+
+        WorldState state = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(TestHelpers.SimpleLord(human.LordId, human.Race, LordCategory.Warrior))
+            .WithPlayer(human)
+            .WithMountain(cloudedMountain)
+            .WithMountain(clearMountain)
+            .WithMountain(smallMountain)
+            .Build()
+            .State;
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: false, cursor: WorldCursor.Empty);
+
+        Assert.That(renderState.MapObjects, Is.EqualTo(new MapObject[]
+        {
+            new Mountain(
+                Position: new WorldPosition(2, 0),
+                Depth: 1416,
+                Footprint: smallMountain.Footprint,
+                AssetKey: new AssetSpriteKey.Mountain(WorldRace.Neutral, 1, 0)),
+            new Mountain(
+                Position: new WorldPosition(0, 0),
+                Depth: 2440,
+                Footprint: clearMountain.Footprint,
+                AssetKey: new AssetSpriteKey.Mountain(WorldRace.Neutral, 5, 3)),
+            new MountainCloud(
+                Position: new WorldPosition(1, 1),
+                Depth: 3459,
+                Footprint: cloudedMountain.Footprint,
+                MountainKey: new AssetSpriteKey.Mountain(WorldRace.Neutral, 5, 2),
+                Phase: 0.5289394550625884,
+                Layer: MountainCloudLayer.Back),
+            new Mountain(
+                Position: new WorldPosition(1, 1),
+                Depth: 3464,
+                Footprint: cloudedMountain.Footprint,
+                AssetKey: new AssetSpriteKey.Mountain(WorldRace.Neutral, 5, 2)),
+            new MountainCloud(
+                Position: new WorldPosition(1, 1),
+                Depth: 3466,
+                Footprint: cloudedMountain.Footprint,
+                MountainKey: new AssetSpriteKey.Mountain(WorldRace.Neutral, 5, 2),
+                Phase: 0.5289394550625884,
+                Layer: MountainCloudLayer.Front)
+        }));
+    }
+
+    [Test]
     public void BagTest()
     {
         IGameDefinitionProvider definitions = new TestGameDefinitionProviderBuilder().Build();
@@ -1266,6 +1335,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -1360,6 +1430,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -1454,6 +1525,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -2135,6 +2207,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -2388,6 +2461,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -2448,6 +2522,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -2656,6 +2731,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -2711,6 +2787,7 @@ public sealed class WorldRenderComposerTests
             Highlights: new HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
@@ -3339,8 +3416,7 @@ public sealed class WorldRenderComposerTests
         {
             ReachablePositions = [new WorldPosition(1, 0)],
             HoverTile = new WorldPosition(1, 0),
-            HoverTarget = new WorldPosition(1, 0),
-            HoverPath = new WorldPathSelection(new WorldPosition(1, 0), path, new WorldPath([]), Encounter: null)
+            Path = new WorldPathSelection(new WorldPosition(1, 0), path, new WorldPath([]), Encounter: null)
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: false, cursor: cursor);
@@ -3404,8 +3480,7 @@ public sealed class WorldRenderComposerTests
             ReachablePositions = [new WorldPosition(1, 0), new WorldPosition(2, 0)],
             HoverObject = new WorldPosition(2, 0),
             HoverTile = new WorldPosition(1, 0),
-            HoverTarget = new WorldPosition(1, 0),
-            HoverPath = new WorldPathSelection(new WorldPosition(1, 0), path, new WorldPath([]), Encounter: null)
+            Path = new WorldPathSelection(new WorldPosition(1, 0), path, new WorldPath([]), Encounter: null)
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: false, cursor: cursor);
@@ -3414,6 +3489,47 @@ public sealed class WorldRenderComposerTests
         {
             new(new WorldPosition(1, 0), 832, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0),
             new(new WorldPosition(2, 0), 1054, Theme.World.HoverCursorInnerColor, Theme.World.HoverCursorOuterColor, 1.3)
+        }));
+    }
+
+    [Test]
+    public void HoverCursorTest()
+    {
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 5, leadership: 5);
+        IGameDefinitionProvider definitions = new TestGameDefinitionProviderBuilder().AddUnit(leader).Build();
+
+        WorldMap map = TestHelpers.SimpleMap(3, 1);
+
+        WorldPlayer human = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("s1"),
+            human.Id,
+            new WorldPosition(0, 0),
+            TestHelpers.StackUnitGrid(
+                definitions,
+                [(TestHelpers.SimpleUnit(new WorldUnitId("leader"), leader), GridPosition.FrontBottom)]),
+            movementPoints: 5);
+
+        WorldState state = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(TestHelpers.SimpleLord(human.LordId, human.Race, LordCategory.Warrior))
+            .WithPlayer(human)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithStack(stack)
+            .Build()
+            .State;
+
+        WorldCursor cursor = WorldCursor.Empty.SelectStack(stack.Id) with { HoverTile = new WorldPosition(2, 0), HoverTarget = new WorldPosition(2, 0) };
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: false, cursor: cursor);
+
+        Assert.That(renderState.Cursors, Is.EqualTo(new Cursor[]
+        {
+            new(new WorldPosition(2, 0), 1344, Theme.World.HoverCursorInnerColor, Theme.World.HoverCursorOuterColor, 1.0)
         }));
     }
 
@@ -3777,7 +3893,7 @@ public sealed class WorldRenderComposerTests
     }
 
     [Test]
-    public void HoverPathTest()
+    public void PathTest()
     {
         (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
 
@@ -3788,7 +3904,7 @@ public sealed class WorldRenderComposerTests
 
         WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
         {
-            HoverPath = new WorldPathSelection(new WorldPosition(3, 1), path, new WorldPath([]), Encounter: null)
+            Path = new WorldPathSelection(new WorldPosition(3, 1), path, new WorldPath([]), Encounter: null)
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
@@ -3800,7 +3916,7 @@ public sealed class WorldRenderComposerTests
     }
 
     [Test]
-    public void InterceptedHoverPathTest()
+    public void InterceptedPathTest()
     {
         (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
 
@@ -3814,7 +3930,7 @@ public sealed class WorldRenderComposerTests
 
         WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
         {
-            HoverPath = new WorldPathSelection(new WorldPosition(4, 1), path, remainder, new WorldPathEncounter.Battle(new WorldPosition(3, 0)))
+            Path = new WorldPathSelection(new WorldPosition(4, 1), path, remainder, new WorldPathEncounter.Battle(new WorldPosition(3, 0)))
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
@@ -3828,7 +3944,7 @@ public sealed class WorldRenderComposerTests
     }
 
     [Test]
-    public void AttackHoverPathTest()
+    public void AttackPathTest()
     {
         (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
 
@@ -3841,7 +3957,7 @@ public sealed class WorldRenderComposerTests
 
         WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
         {
-            HoverPath = new WorldPathSelection(new WorldPosition(3, 1), path, remainder, new WorldPathEncounter.Battle(new WorldPosition(3, 1)))
+            Path = new WorldPathSelection(new WorldPosition(3, 1), path, remainder, new WorldPathEncounter.Battle(new WorldPosition(3, 1)))
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
@@ -3857,7 +3973,7 @@ public sealed class WorldRenderComposerTests
     }
 
     [Test]
-    public void BagHoverPathTest()
+    public void BagPathTest()
     {
         (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
 
@@ -3870,7 +3986,7 @@ public sealed class WorldRenderComposerTests
 
         WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
         {
-            HoverPath = new WorldPathSelection(new WorldPosition(3, 1), path, remainder, new WorldPathEncounter.Bag(new WorldBagId("Bag")))
+            Path = new WorldPathSelection(new WorldPosition(3, 1), path, remainder, new WorldPathEncounter.Bag(new WorldBagId("Bag")))
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
@@ -3878,6 +3994,60 @@ public sealed class WorldRenderComposerTests
         Assert.That(renderState.SelectedPath, Is.EqualTo(new PathOverlay(new WorldPosition(1, 1), [
             new PathStep(new WorldPosition(2, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
             new PathStep(new WorldPosition(3, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "4")
+        ])));
+    }
+
+    [Test]
+    public void ThiefPathOutsideReachTest()
+    {
+        (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
+
+        WorldPath path = new([
+            new WorldPathSegment(new WorldPosition(1, 1), new WorldPosition(2, 1), Cost: 2, Turn: 0),
+            new WorldPathSegment(new WorldPosition(2, 1), new WorldPosition(3, 1), Cost: 2, Turn: 1)
+        ]);
+        WorldPath remainder = new([
+            new WorldPathSegment(new WorldPosition(3, 1), new WorldPosition(4, 1), Cost: 0, Turn: 1)
+        ]);
+
+        WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
+        {
+            Path = new WorldPathSelection(new WorldPosition(4, 1), path, remainder, new WorldPathEncounter.Thief(new WorldPosition(4, 1)))
+        };
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
+
+        Assert.That(renderState.SelectedPath, Is.EqualTo(new PathOverlay(new WorldPosition(1, 1), [
+            new PathStep(new WorldPosition(2, 1), Theme.World.Path.AttackInnerColor, Theme.World.Path.AttackOuterColor, "2"),
+            new PathStep(new WorldPosition(3, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "4"),
+            new PathStep(new WorldPosition(4, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "4")
+        ])));
+    }
+
+    [Test]
+    public void SitePathOutsideReachTest()
+    {
+        (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
+
+        WorldPath path = new([
+            new WorldPathSegment(new WorldPosition(1, 1), new WorldPosition(2, 1), Cost: 2, Turn: 0),
+            new WorldPathSegment(new WorldPosition(2, 1), new WorldPosition(3, 1), Cost: 2, Turn: 1)
+        ]);
+        WorldPath remainder = new([
+            new WorldPathSegment(new WorldPosition(3, 1), new WorldPosition(4, 1), Cost: 0, Turn: 1)
+        ]);
+
+        WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
+        {
+            Path = new WorldPathSelection(new WorldPosition(4, 1), path, remainder, new WorldPathEncounter.Site(new WorldSiteId("site")))
+        };
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
+
+        Assert.That(renderState.SelectedPath, Is.EqualTo(new PathOverlay(new WorldPosition(1, 1), [
+            new PathStep(new WorldPosition(2, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+            new PathStep(new WorldPosition(3, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "4"),
+            new PathStep(new WorldPosition(4, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "4")
         ])));
     }
 
@@ -4306,6 +4476,30 @@ public sealed class WorldRenderComposerTests
     }
 
     [Test]
+    public void PlayingEventTest()
+    {
+        (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
+
+        WorldPath path = new([
+            new WorldPathSegment(new WorldPosition(1, 1), new WorldPosition(2, 1), Cost: 2, Turn: 0)
+        ]);
+
+        WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
+        {
+            ReachablePositions = [new WorldPosition(0, 1), new WorldPosition(2, 1)],
+            Path = new WorldPathSelection(new WorldPosition(2, 1), path, new WorldPath([]), Encounter: null)
+        };
+
+        WorldRenderRequest request = MakeSceneRequest(state, fogEnabled: false, cursor: cursor) with { IsPlayingEvent = true };
+        WorldRenderComposer composer = new(definitions, GameScenarioProvider.Empty, new TestMetadataProviderBuilder().Build());
+        WorldRenderState renderState = composer.Compose(request);
+
+        Assert.That(renderState.Reach, Is.Null);
+        Assert.That(renderState.SelectedPath, Is.Null);
+        Assert.That(renderState.Highlights, Is.EqualTo(new HighlightOverlay([])));
+    }
+
+    [Test]
     public void HoverOutsideReachTest()
     {
         (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
@@ -4314,8 +4508,7 @@ public sealed class WorldRenderComposerTests
         {
             ReachablePositions = [new WorldPosition(0, 1)],
             HoverObject = new WorldPosition(1, 1),
-            HoverTile = new WorldPosition(2, 1),
-            HoverTarget = new WorldPosition(2, 1)
+            HoverTile = new WorldPosition(2, 1)
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: false, cursor: cursor);
@@ -4449,7 +4642,7 @@ public sealed class WorldRenderComposerTests
 
         WorldCursor cursor = WorldCursor.Empty.SelectStack(stack.Id) with
         {
-            HoverPath = new WorldPathSelection(city.Entrance, path, remainder, new WorldPathEncounter.Battle(city.Entrance))
+            Path = new WorldPathSelection(city.Entrance, path, remainder, new WorldPathEncounter.Battle(city.Entrance))
         };
 
         WorldRenderState renderState = Compose(state, definitions, fogEnabled: false, cursor: cursor);
@@ -4500,12 +4693,13 @@ public sealed class WorldRenderComposerTests
             .Build()
             .State;
 
-        WorldAnimationState.TerrainExpansion animation = new(map);
         WorldRenderComposer composer = new(definitions, GameScenarioProvider.Empty, new TestMetadataProviderBuilder().Build());
-        WorldRenderState first = composer.Compose(MakeSceneRequest(state with { Map = expandedMap }, fogEnabled: true, cursor: WorldCursor.Empty) with { Animation = animation });
-        WorldRenderState second = composer.Compose(MakeSceneRequest(state with { Map = expandedMap }, fogEnabled: true, cursor: WorldCursor.Empty with { HoverTile = new WorldPosition(2, 1) }) with { Animation = animation });
+        WorldRenderState initial = composer.Compose(MakeSceneRequest(state, fogEnabled: true, cursor: WorldCursor.Empty));
+        WorldRenderState first = composer.Compose(MakeSceneRequest(state with { Map = expandedMap }, fogEnabled: true, cursor: WorldCursor.Empty));
+        WorldRenderState second = composer.Compose(MakeSceneRequest(state with { Map = expandedMap }, fogEnabled: true, cursor: WorldCursor.Empty with { HoverTile = new WorldPosition(2, 1) }));
 
-        Assert.That(first.Animation, Is.EqualTo(new TerrainExpansion(
+        Assert.That(initial.TerrainExpansion, Is.Null);
+        Assert.That(first.TerrainExpansion, Is.EqualTo(new TerrainExpansionAnimation(
             new AssetSoundKey.Occupy(),
             new MapTerrain(
                 map,
@@ -4582,6 +4776,214 @@ public sealed class WorldRenderComposerTests
             [],
             TimeSpan.FromMilliseconds(500.0),
             TimeSpan.FromMilliseconds(974.0))));
-        Assert.That(second.Animation, Is.SameAs(first.Animation));
+        Assert.That(second.TerrainExpansion, Is.SameAs(first.TerrainExpansion));
+    }
+
+    [Test]
+    public void RiotHighlightsTest()
+    {
+        IGameDefinitionProvider definitions = new TestGameDefinitionProviderBuilder().Build();
+
+        WorldMap map = TestHelpers.SimpleMap(10, 10);
+
+        WorldPlayer human = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map) with
+        {
+            FogOfWar = TestHelpers.BuildFogOfWar([
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "??????????",
+                "??????????",
+                "??????????",
+                "??????????",
+                "??????????"
+            ])
+        };
+
+        WorldCity riotCity = new(
+            Id: new WorldFortificationId("c1"),
+            NameTextId: new ScenarioTextId("Name"),
+            DefinitionId: new WorldCityDefinitionId(WorldRace.Human, 2),
+            OwnerId: human.Id,
+            SubraceId: TestHelpers.NeutralSubrace.Id,
+            Footprint: new WorldFootprint(new WorldPosition(0, 0), 4, 4),
+            Garrison: UnitGrid<WorldUnit>.Empty,
+            Inventory: WorldInventory.Empty,
+            AiPriority: 3,
+            RiotTurns: 2,
+            GrowthTurn: 0);
+
+        WorldCity calmCity = new(
+            Id: new WorldFortificationId("c2"),
+            NameTextId: new ScenarioTextId("Name"),
+            DefinitionId: new WorldCityDefinitionId(WorldRace.Human, 2),
+            OwnerId: human.Id,
+            SubraceId: TestHelpers.NeutralSubrace.Id,
+            Footprint: new WorldFootprint(new WorldPosition(5, 0), 4, 4),
+            Garrison: UnitGrid<WorldUnit>.Empty,
+            Inventory: WorldInventory.Empty,
+            AiPriority: 3,
+            RiotTurns: 0,
+            GrowthTurn: 0);
+
+        WorldCity foggedRiotCity = new(
+            Id: new WorldFortificationId("c3"),
+            NameTextId: new ScenarioTextId("Name"),
+            DefinitionId: new WorldCityDefinitionId(WorldRace.Human, 2),
+            OwnerId: human.Id,
+            SubraceId: TestHelpers.NeutralSubrace.Id,
+            Footprint: new WorldFootprint(new WorldPosition(5, 5), 4, 4),
+            Garrison: UnitGrid<WorldUnit>.Empty,
+            Inventory: WorldInventory.Empty,
+            AiPriority: 3,
+            RiotTurns: 3,
+            GrowthTurn: 0);
+
+        WorldState state = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(TestHelpers.SimpleLord(human.LordId, human.Race, LordCategory.Warrior))
+            .WithPlayer(human)
+            .WithDefinition(TestHelpers.SimpleCityDefinition(new WorldCityDefinitionId(WorldRace.Human, 2), WorldResourceSet.Empty))
+            .WithCity(riotCity)
+            .WithCity(calmCity)
+            .WithCity(foggedRiotCity)
+            .Build()
+            .State;
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: WorldCursor.Empty);
+
+        Assert.That(renderState.Highlights, Is.EqualTo(new HighlightOverlay(
+        [
+            new Highlight(
+                new Fortification(
+                    Position: new WorldPosition(3, 3),
+                    Depth: 1949,
+                    Footprint: riotCity.Footprint,
+                    AssetKey: new AssetAnimationKey.City(2)),
+                Theme.World.Highlight.RiotColor)
+        ])));
+    }
+
+    [Test]
+    public void NextTurnPathTest()
+    {
+        (WorldState state, IGameDefinitionProvider definitions, WorldStackId stackId) = BuildStackWorld(new WorldUnitId("leader"));
+
+        WorldPath path = new([
+            new WorldPathSegment(new WorldPosition(1, 1), new WorldPosition(2, 1), Cost: 2, Turn: 0),
+            new WorldPathSegment(new WorldPosition(2, 1), new WorldPosition(3, 1), Cost: 3, Turn: 1),
+            new WorldPathSegment(new WorldPosition(3, 1), new WorldPosition(4, 1), Cost: 3, Turn: 2)
+        ]);
+
+        WorldCursor cursor = WorldCursor.Empty.SelectStack(stackId) with
+        {
+            Path = new WorldPathSelection(new WorldPosition(4, 1), path, new WorldPath([]), Encounter: null)
+        };
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: cursor);
+
+        Assert.That(renderState.SelectedPath, Is.EqualTo(new PathOverlay(new WorldPosition(1, 1), [
+            new PathStep(new WorldPosition(2, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+            new PathStep(new WorldPosition(3, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "5"),
+            new PathStep(new WorldPosition(4, 1), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "8")
+        ])));
+    }
+
+    [Test]
+    public void MinimapMapObjectsTest()
+    {
+        IGameDefinitionProvider definitions = new TestGameDefinitionProviderBuilder().Build();
+
+        WorldMap map = TestHelpers.SimpleMap(8, 8);
+
+        WorldPlayer human = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map) with
+        {
+            FogOfWar = TestHelpers.BuildFogOfWar([
+                "........",
+                "........",
+                "........",
+                "........",
+                "........",
+                "........",
+                "........",
+                "......?."
+            ])
+        };
+
+        WorldMageSite site = new(
+            Id: new WorldSiteId("s1"),
+            Footprint: new WorldFootprint(new WorldPosition(0, 0), 3, 3),
+            Variant: new WorldObjectVariant(2),
+            TitleTextId: new ScenarioTextId("Title"),
+            GreetingTextId: new ScenarioTextId("Greeting"),
+            Spells: [],
+            VisitorIds: [],
+            AiPriority: 3);
+
+        WorldRuin ruin = new(
+            Id: new WorldFortificationId("ru1"),
+            NameTextId: new ScenarioTextId("Ruin"),
+            Footprint: new WorldFootprint(new WorldPosition(5, 0), 3, 3),
+            Variant: new WorldObjectVariant(4),
+            Garrison: UnitGrid<WorldUnit>.Empty,
+            Resources: WorldResourceSet.Empty,
+            Item: null,
+            LooterId: null,
+            AiPriority: 3);
+
+        WorldRuin lootedRuin = new(
+            Id: new WorldFortificationId("ru2"),
+            NameTextId: new ScenarioTextId("Ruin"),
+            Footprint: new WorldFootprint(new WorldPosition(0, 5), 3, 3),
+            Variant: new WorldObjectVariant(4),
+            Garrison: UnitGrid<WorldUnit>.Empty,
+            Resources: WorldResourceSet.Empty,
+            Item: null,
+            LooterId: human.Id,
+            AiPriority: 3);
+
+        WorldResourceNode goldNode = new(
+            Id: new WorldResourceNodeId("r1"),
+            Position: new WorldPosition(4, 4),
+            ResourceType: WorldResourceType.Gold,
+            AiPriority: 3);
+
+        WorldResourceNode infernalNode = new(
+            Id: new WorldResourceNodeId("r2"),
+            Position: new WorldPosition(5, 5),
+            ResourceType: WorldResourceType.InfernalMana,
+            AiPriority: 3);
+
+        WorldResourceNode foggedNode = new(
+            Id: new WorldResourceNodeId("r3"),
+            Position: new WorldPosition(6, 7),
+            ResourceType: WorldResourceType.GroveMana,
+            AiPriority: 3);
+
+        WorldState state = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(TestHelpers.SimpleLord(human.LordId, human.Race, LordCategory.Warrior))
+            .WithPlayer(human)
+            .WithSite(site)
+            .WithRuin(ruin)
+            .WithRuin(lootedRuin)
+            .WithResourceNode(goldNode)
+            .WithResourceNode(infernalNode)
+            .WithResourceNode(foggedNode)
+            .Build()
+            .State;
+
+        WorldRenderState renderState = Compose(state, definitions, fogEnabled: true, cursor: WorldCursor.Empty);
+
+        Assert.That(renderState.Minimap.Markers, Is.EqualTo(new MinimapState.Marker[]
+        {
+            new(new WorldPosition(2, 2), Theme.Minimap.SiteColor, MinimapState.MarkerType.Site),
+            new(new WorldPosition(7, 2), Theme.Minimap.RuinColor, MinimapState.MarkerType.Ruin),
+            new(new WorldPosition(2, 7), Theme.Minimap.LootedRuinColor, MinimapState.MarkerType.Ruin),
+            new(new WorldPosition(4, 4), Theme.Minimap.GoldColor, MinimapState.MarkerType.Resource),
+            new(new WorldPosition(5, 5), Theme.Minimap.InfernalManaColor, MinimapState.MarkerType.Resource)
+        }));
     }
 }

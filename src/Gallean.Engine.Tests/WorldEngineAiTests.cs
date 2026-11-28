@@ -187,7 +187,7 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P2 910] Move Stack1 -> (2, 2) (Attacker wins)"
+            "[P2 205] Move Stack1 -> (2, 2) (Attacker wins)"
         ]));
         Assert.That(session.World.State.Fortifications[new WorldFortificationId("Ruin1")], Is.EqualTo(ruin with
         {
@@ -459,7 +459,7 @@ public sealed class WorldEngineAiTests
 
         IReadOnlyList<TestWorldAiRunner.Trace> report3 = runner.PlayTurn();
         Assert.That(TestWorldAiTraceFormatter.Format(report3), Is.EqualTo([
-            "[P2 910] Move Scout -> (7, 0) (Attacker wins)"
+            "[P2 205] Move Scout -> (7, 0) (Attacker wins)"
         ]));
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
@@ -696,7 +696,7 @@ public sealed class WorldEngineAiTests
 
         WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
         {
-            Resources = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+            Resources = new WorldResourceSet(200, 0, 0, 0, 0, 0)
         };
 
         WorldCapital capital = TestHelpers.SimpleCapital(
@@ -759,7 +759,88 @@ public sealed class WorldEngineAiTests
             new WorldPosition(4, 4),
             expectedUnits,
             movementPoints: 6)));
-        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(WorldResourceSet.Empty));
+        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(new WorldResourceSet(100, 0, 0, 0, 0, 0)));
+    }
+
+    [Test]
+    public void RodReserveTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            "^^^^^^^^",
+            "^^^^^^^^",
+            "^^^^^^^^",
+            "^^^^^^^^",
+            "^^^^...."
+        ]);
+
+        UnitDefinition rodDefinition = TestHelpers.SimpleUnitDefinition("rod", maxHitpoints: 100, initiative: 50, damage: 10) with
+        {
+            Category = UnitCategory.Leader,
+            Race = WorldRace.Undead,
+            LeaderCategory = UnitLeaderCategory.Rod,
+            Leadership = 6,
+            MovementPoints = 6,
+            PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+        };
+
+        UnitDefinition warDefinition = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("war", maxHitpoints: 100, initiative: 50, damage: 50),
+                movementPoints: 6, leadership: 6) with
+            {
+                Race = WorldRace.Undead,
+                PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+            };
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
+        {
+            Resources = new WorldResourceSet(199, 0, 0, 0, 0, 0)
+        };
+
+        WorldCapital capital = TestHelpers.SimpleCapital(
+            new WorldFortificationId("capital"),
+            player.Id,
+            new WorldPosition(4, 4),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldRaceDefinition race = new(
+            WorldRace.Undead,
+            new GlobalTextId("Undead"),
+            WorldResourceSet.Empty,
+            WorldMapTerrain.Undead,
+            true,
+            35,
+            null,
+            [],
+            [warDefinition.Id, rodDefinition.Id],
+            [],
+            1,
+            1);
+
+        WorldStack mainStack = TestHelpers.SimpleStack(
+            new WorldStackId("Main"),
+            player.Id,
+            new WorldPosition(7, 4),
+            new UnitGrid<WorldUnit>.Builder()
+                .Place(TestHelpers.SimpleUnit(new WorldUnitId("war"), warDefinition), GridPosition.FrontBottom, false)
+                .Build(),
+            movementPoints: 0);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(rodDefinition)
+            .WithDefinition(warDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithCapital(capital)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithRace(race)
+            .WithStack(mainStack)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
+        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(new WorldResourceSet(199, 0, 0, 0, 0, 0)));
     }
 
     [Test]
@@ -896,7 +977,7 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P0 750] Purchase melee -> capital (0, 0)"
+            "[P0 300] Purchase melee -> capital (0, 0)"
         ]));
     }
 
@@ -966,7 +1047,7 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P0 400] Purchase soldier -> city (0, 0)"
+            "[P0 160] Purchase soldier -> city (0, 0)"
         ]));
     }
 
@@ -1031,7 +1112,7 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P0 550] Purchase ranged -> capital (0, 1)"
+            "[P0 220] Purchase ranged -> capital (0, 1)"
         ]));
     }
 
@@ -1113,7 +1194,8 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P0 600] Purchase ranged -> capital (0, 0)"
+            "[P0 600] Purchase ranged -> capital (0, 0)",
+            "[P3 1000] AutoFit Stack"
         ]));
     }
 
@@ -1179,7 +1261,7 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P0 500] Purchase large -> capital (0, 2)"
+            "[P0 200] Purchase large -> capital (0, 2)"
         ]));
     }
 
@@ -1229,7 +1311,9 @@ public sealed class WorldEngineAiTests
 
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
-        Assert.That(TestWorldAiTraceFormatter.Format(report), Is.Empty);
+        Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
+            "[P2 934] Move Ignored -> (1, 0) (Attacker wins)"
+        ]));
         Assert.That(session.Battle, Is.Null);
     }
 
@@ -1787,7 +1871,7 @@ public sealed class WorldEngineAiTests
         WorldAiActionPlan plan = controller.DecideAction(session.World.State, WorldAiMemory.Empty);
 
         Assert.That(plan, Is.EqualTo(new WorldAiActionPlan(
-            new WorldAiActionScore(2, 910),
+            new WorldAiActionScore(2, 205),
             new WorldAiMoveStackCommand(stack.Id, new WorldPosition(2, 2)),
             new WorldAiMemory(
                 new WorldAiTurnMemory(1, player.Id, 1, 0, 0, []),
@@ -3177,18 +3261,9 @@ public sealed class WorldEngineAiTests
 
         TestWorldAiRunner runner = new(session, engine);
 
-        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo(["[P2 173] Move Main -> (2, 0) (Attacker wins)"]));
-        Assert.That(session.World.State.Stacks.Keys, Is.EqualTo([mainStack.Id]));
-        Assert.That(session.World.State.Stacks[mainStack.Id], Is.EqualTo(mainStack with
-        {
-            Direction = WorldStackDirection.SouthEast,
-            Units = new UnitGrid<WorldUnit>.Builder()
-                .Place(TestHelpers.SimpleUnit(new WorldUnitId("main"), main) with { Experience = 50 }, GridPosition.FrontBottom, false)
-                .Place(TestHelpers.SimpleUnit(new WorldUnitId("support"), support) with { Hitpoints = 0 }, GridPosition.FrontCenter, false)
-                .Build(),
-            MovementPoints = 3,
-            BattlesWon = 1
-        }));
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
+        Assert.That(session.World.State.Stacks[mainStack.Id], Is.EqualTo(mainStack));
+        Assert.That(session.World.State.Stacks[enemyStack.Id], Is.EqualTo(enemyStack with { MovementPoints = 6 }));
         Assert.That(session.Battle, Is.Null);
     }
 
@@ -3305,7 +3380,7 @@ public sealed class WorldEngineAiTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 124] Move Main -> (3, 3) (Attacker wins)",
+            "[P2 494] Move Main -> (3, 3) (Attacker wins)",
             "[P3 1000] AutoFit Main"
         ]));
         Assert.That(session.World.State.Stacks.Keys, Is.EqualTo([mainStack.Id]));
@@ -3451,7 +3526,7 @@ public sealed class WorldEngineAiTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P0 467] Purchase soldier -> capital (0, 0)"
+            "[P0 187] Purchase soldier -> capital (0, 0)"
         ]));
     }
 
@@ -3611,7 +3686,8 @@ public sealed class WorldEngineAiTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P0 700] Purchase soldier -> capital (0, 0)"
+            "[P0 700] Purchase soldier -> capital (0, 0)",
+            "[P3 1000] AutoFit Blocking"
         ]));
         Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(new WorldResourceSet(150, 0, 0, 0, 0, 0)));
     }
@@ -3984,7 +4060,67 @@ public sealed class WorldEngineAiTests
 
         TestWorldAiRunner runner = new(session, engine);
 
-        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo(["[P2 192] Move Summon -> (3, 3) (Defender wins)"]));
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo(["[P2 19] Move Summon -> (3, 3) (Defender wins)"]));
+    }
+
+    [Test]
+    public void SummonNeutralCityTargetTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(8, 6);
+
+        UnitDefinition summon = Leader("summon", damage: 50, movementPoints: 6) with
+        {
+            Category = UnitCategory.Summon,
+            Lifetime = 2
+        };
+        UnitDefinition party = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("party", maxHitpoints: 500, initiative: 60, damage: 100),
+            movementPoints: 6, leadership: 6);
+        UnitDefinition guard = TestHelpers.SimpleUnitDefinition("guard", maxHitpoints: 300, initiative: 40, damage: 60);
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(
+            new WorldCityDefinitionId(WorldRace.Neutral, 1), WorldResourceSet.Empty);
+
+        WorldPlayer player1 = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Dwarf, map);
+        WorldPlayer player2 = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Heretic, map);
+        WorldPlayer neutral = TestHelpers.SimplePlayer(new WorldPlayerId(3), WorldRace.Neutral, map);
+
+        WorldStack summonStack1 = MyStack(new WorldUnitId("summonLeader1"), "Summon1", player1.Id, new WorldPosition(5, 5), summon, 100, 6, WorldStackOrder.Normal.Instance);
+        WorldStack summonStack2 = MyStack(new WorldUnitId("summonLeader2"), "Summon2", player1.Id, new WorldPosition(4, 3), summon, 100, 6, WorldStackOrder.Normal.Instance);
+        WorldStack partyStack = EnemyStack(new WorldUnitId("partyUnit"), "Party", player2.Id, new WorldPosition(6, 3), party, 500);
+
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("City"),
+            cityDefinition,
+            neutral.Id,
+            new WorldPosition(3, 4),
+            new UnitGrid<WorldUnit>.Builder()
+                .Place(TestHelpers.SimpleUnit(new WorldUnitId("guard"), guard), GridPosition.FrontBottom, false)
+                .Build());
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(summon)
+            .WithDefinition(party)
+            .WithDefinition(guard)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player1.LordId, player1.Race, LordCategory.Warrior))
+            .WithPlayer(player1)
+            .WithDefinition(TestHelpers.SimpleLord(player2.LordId, player2.Race, LordCategory.Warrior))
+            .WithPlayer(player2)
+            .WithDefinition(TestHelpers.SimpleLord(neutral.LordId, neutral.Race, LordCategory.Warrior))
+            .WithPlayer(neutral)
+            .WithStack(summonStack1)
+            .WithStack(summonStack2)
+            .WithStack(partyStack)
+            .WithCity(city)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
+            "[P2 154] Move Summon1 -> (6, 3) (Defender wins)",
+            "[P2 154] Move Summon2 -> (6, 3) (Defender wins)"
+        ]));
     }
 
     [Test]
@@ -4069,7 +4205,8 @@ public sealed class WorldEngineAiTests
         IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
 
         Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
-            "[P0 431] Purchase ranged -> capital (0, 0)"
+            "[P0 431] Purchase ranged -> capital (0, 0)",
+            "[P3 1000] AutoFit Stack"
         ]));
     }
 
@@ -4499,7 +4636,7 @@ public sealed class WorldEngineAiTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 494] Move Planter -> (3, 0)",
+            "[P2 483] Move Planter -> (4, 0)",
             "[P2 525] Remove rod Planter -> (5, 1)"
         ]));
         Assert.That(session.World.State.Rods.Values, Is.Empty);
@@ -4771,5 +4908,315 @@ public sealed class WorldEngineAiTests
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
         Assert.That(session.World.State.Stacks[enemyStack.Id], Is.EqualTo(enemyStack with { MovementPoints = 6 }));
+    }
+
+    [Test]
+    public void EndingZoneTest()
+    {
+        WorldMap map = TestHelpers.BuildMap(["........."]);
+
+        UnitDefinition main = Leader("main", damage: 50, movementPoints: 6);
+
+        WorldPlayer player1 = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
+        {
+            FogOfWar = TestHelpers.BuildFogOfWar(["?.......?"])
+        };
+        WorldPlayer player2 = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Heretic, map);
+
+        WorldStack mainStack = MyStack(new WorldUnitId("mainLeader"), "Main", player1.Id, new WorldPosition(5, 0), main, 100, 6, WorldStackOrder.Normal.Instance);
+
+        ScenarioLocationDefinition zone = new(new ScenarioLocationId("Zone"), new ScenarioTextId("Zone"), new WorldPosition(7, 0), 0);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(main)
+            .WithDefinition(TestHelpers.SimpleLord(player1.LordId, player1.Race, LordCategory.Warrior))
+            .WithPlayer(player1)
+            .WithDefinition(TestHelpers.SimpleLord(player2.LordId, player2.Race, LordCategory.Warrior))
+            .WithPlayer(player2)
+            .WithStack(mainStack)
+            .WithScenarioLocation(zone)
+            .WithScenarioEvent(new ScenarioEventDefinition(
+                new ScenarioEventId("Defeat"),
+                [WorldRace.Undead],
+                [],
+                [new ScenarioEventEnteringZoneCondition(zone.Id)],
+                [new ScenarioEventWinEffect(WinnerId: null)],
+                Enabled: true,
+                OccurOnce: true,
+                Chance: 100,
+                Order: 0))
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo(["[P1 1000] Move Main -> (2, 0)"]));
+    }
+
+    [Test]
+    public void CreateRodAlliedLandTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(9, 5, 'H');
+
+        UnitDefinition planterDefinition = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("planter", maxHitpoints: 100, initiative: 50, damage: 10),
+                movementPoints: 20, leadership: 2) with
+            {
+                LeaderCategory = UnitLeaderCategory.Rod,
+                LeaderAbilities = LeaderAbility.Rod
+            };
+
+        WorldPlayer player1 = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
+        {
+            Resources = new WorldResourceSet(150, 0, 0, 0, 0, 0)
+        };
+        WorldPlayer player2 = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Human, map);
+
+        WorldRelation alliance = new(
+            new WorldRelationId(WorldRace.Undead, WorldRace.Human),
+            Current: 100,
+            Previous: 100,
+            Alliance: true,
+            AllianceTurn: 1,
+            PermanentWar: false,
+            PermanentAlliance: false);
+
+        WorldStack planterStack = MyStack(new WorldUnitId("planter"), "Planter", player1.Id, new WorldPosition(0, 2), planterDefinition, 100, 20, WorldStackOrder.Normal.Instance);
+        WorldResourceNode node = new(new WorldResourceNodeId("node"), new WorldPosition(4, 2), WorldResourceType.Gold, AiPriority: 3);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(planterDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player1.LordId, player1.Race, LordCategory.Warrior))
+            .WithPlayer(player1)
+            .WithDefinition(TestHelpers.SimpleLord(player2.LordId, player2.Race, LordCategory.Warrior))
+            .WithPlayer(player2)
+            .WithRelation(alliance)
+            .WithStack(planterStack)
+            .WithResourceNode(node)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
+        Assert.That(session.World.State.Rods.Values, Is.Empty);
+    }
+
+    [Test]
+    public void PurchaseVisitingStackTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            "^^^^^^^^^^^^",
+            "^^^^^^^^^^^^",
+            "^^^^^^^^^^^^",
+            "^^^^^^^^^^^^",
+            "^^^^^^^^^..."
+        ]);
+
+        UnitDefinition fighterDefinition = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("fighter", maxHitpoints: 100, initiative: 50, damage: 50),
+            movementPoints: 2, leadership: 3);
+
+        UnitDefinition soldierDefinition = TestHelpers.SimpleUnitDefinition("soldier", maxHitpoints: 60, initiative: 40, damage: 15) with
+        {
+            PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+        };
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
+        {
+            Resources = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+        };
+
+        WorldCapital capital = TestHelpers.SimpleCapital(
+            new WorldFortificationId("capital"),
+            player.Id,
+            new WorldPosition(4, 4),
+            TestHelpers.SingleUnitGrid(new WorldUnitId("guard"), soldierDefinition));
+
+        WorldStack stack = TestHelpers.SimpleStack(
+                new WorldStackId("Stack"),
+                player.Id,
+                capital.Entrance,
+                new UnitGrid<WorldUnit>.Builder()
+                    .Place(TestHelpers.SimpleUnit(new WorldUnitId("fighter"), fighterDefinition), GridPosition.FrontBottom, false)
+                    .Build(),
+                movementPoints: 0) with
+            {
+                AiIgnore = true
+            };
+
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(new WorldCityDefinitionId(WorldRace.Neutral, 1), WorldResourceSet.Empty);
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("city"),
+            cityDefinition,
+            player.Id,
+            new WorldPosition(9, 4),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldRaceDefinition race = new(
+            WorldRace.Undead,
+            new GlobalTextId("Undead"),
+            WorldResourceSet.Empty,
+            WorldMapTerrain.Undead,
+            true,
+            35,
+            null,
+            [],
+            [],
+            [soldierDefinition.Id],
+            0,
+            0);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(fighterDefinition)
+            .WithDefinition(soldierDefinition)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithCapital(capital)
+            .WithCity(city)
+            .WithStack(stack)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithRace(race)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        IReadOnlyList<TestWorldAiRunner.Trace> report = runner.PlayTurn();
+
+        Assert.That(TestWorldAiTraceFormatter.Format(report), Is.EqualTo([
+            "[P0 229] Purchase soldier -> capital (0, 1)",
+            "[P3 1000] AutoFit Stack"
+        ]));
+    }
+
+    [Test]
+    public void DefendStackSameSubraceTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(7, 3);
+
+        UnitDefinition queen = Leader("queen", damage: 50, movementPoints: 0) with { Subrace = WorldSubraceType.NeutralWater };
+        UnitDefinition guard = Leader("guard", damage: 50, movementPoints: 6) with { Subrace = WorldSubraceType.NeutralWater };
+        UnitDefinition princess = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("princess", maxHitpoints: 10, initiative: 40, damage: 5),
+                movementPoints: 6, leadership: 6) with
+            {
+                ExperienceKilled = 50,
+                Subrace = WorldSubraceType.NeutralWater
+            };
+
+        WorldPlayer neutral = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Neutral, map) with { IsAi = true };
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Undead, map);
+
+        WorldStack queenStack = MyStack(new WorldUnitId("queenLeader"), "Queen", neutral.Id, new WorldPosition(3, 1), queen, 100, 0, WorldStackOrder.Stand.Instance);
+        WorldStack guardStack = MyStack(new WorldUnitId("guardLeader"), "Guard", neutral.Id, new WorldPosition(5, 1), guard, 100, 6, new WorldStackOrder.DefendStack(queenStack.Id));
+        WorldStack princessStack = EnemyStack(new WorldUnitId("princessLeader"), "Princess", player.Id, new WorldPosition(1, 1), princess, 10);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(queen)
+            .WithDefinition(guard)
+            .WithDefinition(princess)
+            .WithDefinition(TestHelpers.SimpleLord(neutral.LordId, neutral.Race, LordCategory.Warrior))
+            .WithPlayer(neutral)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithStack(queenStack)
+            .WithStack(guardStack)
+            .WithStack(princessStack)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo(["[P1 333] Move Guard -> (4, 1)"]));
+    }
+
+    [Test]
+    public void PurchaseLeaderOccupiedEntranceTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            "^^^^^^^",
+            "^^^^^^^",
+            "^^^^^^^",
+            "^^^^^^^",
+            "^^^^..."
+        ]);
+
+        UnitDefinition fighterDefinition = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("fighter", maxHitpoints: 100, initiative: 50, damage: 50),
+                movementPoints: 2, leadership: 6) with
+            {
+                PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+            };
+
+        UnitDefinition explorerDefinition = TestHelpers.SimpleUnitDefinition("explorer", maxHitpoints: 80, initiative: 50, damage: 20) with
+        {
+            Category = UnitCategory.Leader,
+            LeaderCategory = UnitLeaderCategory.Explorer,
+            Leadership = 6,
+            MovementPoints = 2,
+            PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+        };
+
+        UnitDefinition soldierDefinition = TestHelpers.SimpleUnitDefinition("soldier", maxHitpoints: 60, initiative: 40, damage: 15) with
+        {
+            PurchaseCost = new WorldResourceSet(50, 0, 0, 0, 0, 0)
+        };
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
+        {
+            Resources = new WorldResourceSet(60, 0, 0, 0, 0, 0)
+        };
+
+        WorldCapital capital = TestHelpers.SimpleCapital(
+            new WorldFortificationId("capital"),
+            player.Id,
+            new WorldPosition(4, 4),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldStack waitingStack = TestHelpers.SimpleStack(
+            new WorldStackId("Waiting"),
+            player.Id,
+            capital.Entrance,
+            new UnitGrid<WorldUnit>.Builder()
+                .Place(TestHelpers.SimpleUnit(new WorldUnitId("fighter"), fighterDefinition), GridPosition.FrontBottom, false)
+                .Build(),
+            movementPoints: 2);
+
+        WorldRaceDefinition race = new(
+            WorldRace.Undead,
+            new GlobalTextId("Undead"),
+            WorldResourceSet.Empty,
+            WorldMapTerrain.Undead,
+            true,
+            35,
+            null,
+            [],
+            [fighterDefinition.Id, explorerDefinition.Id],
+            [soldierDefinition.Id],
+            0,
+            0);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(fighterDefinition)
+            .WithDefinition(explorerDefinition)
+            .WithDefinition(soldierDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithCapital(capital)
+            .WithStack(waitingStack)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithRace(race)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
+            "[P0 467] Purchase soldier -> capital (0, 0)",
+            "[P3 1000] AutoFit Waiting"
+        ]));
+        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(new WorldResourceSet(10, 0, 0, 0, 0, 0)));
     }
 }

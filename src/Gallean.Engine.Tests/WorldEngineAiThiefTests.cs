@@ -29,7 +29,7 @@ public sealed class WorldEngineAiThiefTests
 
         WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
         {
-            Resources = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+            Resources = new WorldResourceSet(300, 0, 0, 0, 0, 0)
         };
 
         WorldCapital capital = TestHelpers.SimpleCapital(
@@ -92,7 +92,84 @@ public sealed class WorldEngineAiThiefTests
             new WorldPosition(4, 4),
             expectedUnits,
             movementPoints: 20)));
-        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(WorldResourceSet.Empty));
+        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(new WorldResourceSet(200, 0, 0, 0, 0, 0)));
+    }
+
+    [Test]
+    public void ThiefReserveTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            "^^^^^^^^",
+            "^^^^^^^^",
+            "^^^^^^^^",
+            "^^^^^^^^",
+            "^^^^...."
+        ]);
+
+        UnitDefinition thiefDefinition = TestHelpers.SimpleThiefDefinition() with
+        {
+            Race = WorldRace.Undead,
+            PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+        };
+
+        UnitDefinition warDefinition = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("war", maxHitpoints: 100, initiative: 50, damage: 50),
+                movementPoints: 6, leadership: 6) with
+            {
+                Race = WorldRace.Undead,
+                PurchaseCost = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+            };
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
+        {
+            Resources = new WorldResourceSet(100, 0, 0, 0, 0, 0)
+        };
+
+        WorldCapital capital = TestHelpers.SimpleCapital(
+            new WorldFortificationId("capital"),
+            player.Id,
+            new WorldPosition(4, 4),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldRaceDefinition race = new(
+            WorldRace.Undead,
+            new GlobalTextId("Undead"),
+            WorldResourceSet.Empty,
+            WorldMapTerrain.Undead,
+            true,
+            35,
+            null,
+            [],
+            [warDefinition.Id, thiefDefinition.Id],
+            [],
+            1,
+            1);
+
+        WorldStack mainStack = TestHelpers.SimpleStack(
+            new WorldStackId("Main"),
+            player.Id,
+            new WorldPosition(7, 4),
+            new UnitGrid<WorldUnit>.Builder()
+                .Place(TestHelpers.SimpleUnit(new WorldUnitId("war"), warDefinition), GridPosition.FrontBottom, false)
+                .Build(),
+            movementPoints: 0);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(thiefDefinition)
+            .WithDefinition(warDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithCapital(capital)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithRace(race)
+            .WithStack(mainStack)
+            .BuildSession();
+
+        TestWorldAiRunner runner = new(session, engine);
+
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
+        Assert.That(session.World.State.Players[player.Id].Resources, Is.EqualTo(new WorldResourceSet(100, 0, 0, 0, 0, 0)));
     }
 
     [Test]
@@ -147,12 +224,11 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 149] Spy thief -> (3, 0)",
             "[P2 104] Assassinate thief -> (3, 0)"
         ]));
-        Assert.That(session.World.State.Players[player1.Id].SpiedPlayers, Is.EqualTo([player2.Id]));
+        Assert.That(session.World.State.Players[player1.Id].SpiedPlayers, Is.Empty);
         Assert.That(session.World.State.Stacks.Keys, Is.EqualTo([thiefStack.Id]));
-        Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with { MovementPoints = 0 }));
+        Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with { MovementPoints = 10 }));
     }
 
     [Test]
@@ -206,10 +282,10 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 141] Move thief -> (5, 0)",
-            "[P2 149] Spy thief -> (6, 0)"
+            "[P2 39] Move thief -> (6, 0)",
+            "[P2 42] Assassinate thief -> (6, 0)"
         ]));
-        Assert.That(session.World.State.Players[player1.Id].SpiedPlayers, Is.EqualTo([player2.Id]));
+        Assert.That(session.World.State.Players[player1.Id].SpiedPlayers, Is.Empty);
         Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with
         {
             Position = new WorldPosition(5, 0),
@@ -271,7 +347,7 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 99] Move thief -> (5, 0)",
+            "[P2 99] Move thief -> (6, 0)",
             "[P2 104] Assassinate thief -> (6, 0)"
         ]));
         Assert.That(session.World.State.Stacks.Keys, Is.EqualTo([thiefStack.Id]));
@@ -339,12 +415,11 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 125] Spy thief -> (3, 3)",
             "[P2 125] Riot thief -> (3, 3)"
         ]));
-        Assert.That(session.World.State.Fortifications[city.Id], Is.EqualTo(city with { RiotTurns = 3 }));
-        Assert.That(session.World.State.Players[player1.Id].SpiedPlayers, Is.EqualTo([player2.Id]));
-        Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with { MovementPoints = 0 }));
+        Assert.That(session.World.State.Fortifications[city.Id], Is.EqualTo(city with { RiotTurns = 1 }));
+        Assert.That(session.World.State.Players[player1.Id].SpiedPlayers, Is.Empty);
+        Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with { MovementPoints = 10 }));
     }
 
     [Test]
@@ -418,11 +493,11 @@ public sealed class WorldEngineAiThiefTests
 
         UnitDefinition thief = TestHelpers.SimpleThiefDefinition();
         UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
-            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 30, initiative: 10, damage: 5),
-            movementPoints: 6, leadership: 6) with
-        {
-            ExperienceKilled = 100
-        };
+                TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 30, initiative: 10, damage: 5),
+                movementPoints: 6, leadership: 6) with
+            {
+                ExperienceKilled = 100
+            };
 
         WorldPlayer player2 = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Heretic, map);
         WorldPlayer player1 = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
@@ -487,11 +562,11 @@ public sealed class WorldEngineAiThiefTests
 
         UnitDefinition thief = TestHelpers.SimpleThiefDefinition();
         UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
-            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 300, initiative: 60, damage: 50),
-            movementPoints: 6, leadership: 6) with
-        {
-            ExperienceKilled = 100
-        };
+                TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 300, initiative: 60, damage: 50),
+                movementPoints: 6, leadership: 6) with
+            {
+                ExperienceKilled = 100
+            };
 
         WorldPlayer player2 = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Heretic, map);
         WorldPlayer player1 = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map) with
@@ -962,11 +1037,18 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 203] Move thief -> (5, 1)",
-            "[P2 214] Steal dear thief -> (6, 2)"
+            "[P2 203] Move thief -> (6, 2)",
+            "[P2 205] Move thief -> (6, 2)",
+            "[P2 207] Move thief -> (5, 1)"
         ]));
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.Empty);
+        Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
+            "[P2 210] Move thief -> (6, 2)",
+            "[P2 214] Steal dear thief -> (6, 2)",
+            "[P2 104] Assassinate thief -> (6, 2)"
+        ]));
+        Assert.That(session.World.State.Stacks.Keys, Is.EqualTo([nearStack.Id, thiefStack.Id]));
         Assert.That(session.World.State.Stacks[nearStack.Id], Is.EqualTo(nearStack));
-        Assert.That(session.World.State.Stacks[farStack.Id], Is.EqualTo(farStack with { Inventory = WorldInventory.Empty }));
         Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with
         {
             Position = new WorldPosition(5, 1),
@@ -1159,7 +1241,7 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 23] Spy ruin thief -> (4, 4)"
+            "[P2 3] Spy ruin thief -> (4, 4)"
         ]));
         Assert.That(session.World.State.Players[player1.Id].SpiedRuins, Is.EqualTo([ruin.Id]));
         Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with { MovementPoints = 0 }));
@@ -1221,7 +1303,7 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 134] Steal dear thief -> (4, 4)"
+            "[P2 135] Steal dear thief -> (4, 4)"
         ]));
         Assert.That(session.World.State.Sites[site.Id], Is.EqualTo(site with { Items = [new WorldMerchantItem(cheapDefinition.Id, 1)] }));
         Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with
@@ -1345,7 +1427,7 @@ public sealed class WorldEngineAiThiefTests
         TestWorldAiRunner runner = new(session, engine);
 
         Assert.That(TestWorldAiTraceFormatter.Format(runner.PlayTurn()), Is.EqualTo([
-            "[P2 134] Steal dear thief -> (4, 4)"
+            "[P2 135] Steal dear thief -> (4, 4)"
         ]));
         Assert.That(session.World.State.Players[player1.Id].Spellbook, Is.EqualTo(new WorldPlayerSpellbook([], [dearSpell.Id])));
         Assert.That(session.World.State.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with { MovementPoints = 0 }));

@@ -8,6 +8,8 @@ internal sealed class NullAssetProvider : IAssetProvider, IStaticInstance<NullAs
 
     public AssetCache<Animation>.Lease? GetOptionalAnimation(AssetAnimationKey key) => null;
 
+    public Sprite? GetAnimationFrame(AssetAnimationKey key, int index) => null;
+
     public AssetCache<Sound>.Lease? GetOptionalSound(AssetSoundKey key) => null;
 
     public AssetSpriteMetadata? GetOptionalSpriteMetadata(AssetSpriteKey key) => null;
@@ -17,4 +19,8 @@ internal sealed class NullAssetProvider : IAssetProvider, IStaticInstance<NullAs
     public AssetSoundMetadata? GetOptionalSoundMetadata(AssetSoundKey key) => null;
 
     public AssetStream? GetOptionalStream(AssetKey key) => null;
+
+    public void SetMaxPixelScale(int maxPixelScale)
+    {
+    }
 }

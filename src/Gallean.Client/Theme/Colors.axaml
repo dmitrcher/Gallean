@@ -102,9 +102,27 @@
   <SolidColorBrush x:Key="HudInkBrush" Color="{x:Static local:Theme+Hud.InkColor}" />
   <SolidColorBrush x:Key="HudHoverInkBrush" Color="{DynamicResource AccentColor}" />
   <SolidColorBrush x:Key="HudDisabledInkBrush" Color="{x:Static local:Theme+Hud.DisabledInkColor}" />
-  <SolidColorBrush x:Key="HudHotkeyTextBrush" Color="{x:Static local:Theme+Hud.HotkeyTextColor}" />
-  <SolidColorBrush x:Key="HudHotkeyPillBrush" Color="{x:Static local:Theme+Hud.HotkeyPillColor}" />
-  <SolidColorBrush x:Key="HudHotkeyPillBorderBrush" Color="{x:Static local:Theme+Hud.HotkeyPillBorderColor}" />
+  <SolidColorBrush x:Key="KeycapFaceTopBrush" Color="{x:Static local:Theme+Keycap.FaceTopColor}" />
+  <SolidColorBrush x:Key="KeycapFaceBottomBrush" Color="{x:Static local:Theme+Keycap.FaceBottomColor}" />
+  <SolidColorBrush x:Key="KeycapHoverFaceTopBrush" Color="{x:Static local:Theme+Keycap.HoverFaceTopColor}" />
+  <SolidColorBrush x:Key="KeycapHoverFaceBottomBrush" Color="{x:Static local:Theme+Keycap.HoverFaceBottomColor}" />
+  <SolidColorBrush x:Key="KeycapEdgeLightBrush" Color="{x:Static local:Theme+Keycap.EdgeLightColor}" />
+  <SolidColorBrush x:Key="KeycapEdgeBrush" Color="{x:Static local:Theme+Keycap.EdgeColor}" />
+  <SolidColorBrush x:Key="KeycapEdgeDarkBrush" Color="{x:Static local:Theme+Keycap.EdgeDarkColor}" />
+  <SolidColorBrush x:Key="KeycapTextBrush" Color="{x:Static local:Theme+Keycap.TextColor}" />
+  <LinearGradientBrush x:Key="KeycapFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+Keycap.FaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+Keycap.FaceBottomColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="KeycapHoverFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+Keycap.HoverFaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+Keycap.HoverFaceBottomColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="KeycapEdgeGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+Keycap.EdgeLightColor}" />
+    <GradientStop Offset="0.2" Color="{x:Static local:Theme+Keycap.EdgeColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+Keycap.EdgeDarkColor}" />
+  </LinearGradientBrush>
   <SolidColorBrush x:Key="HudPlateShadowBrush" Color="{x:Static local:Theme+Hud.PlateShadowColor}" />
   <SolidColorBrush x:Key="DevToolsLabelBrush" Color="{x:Static local:Theme+DevTools.LabelColor}" />
 
@@ -219,6 +237,7 @@
   <SolidColorBrush x:Key="LogoShadowBrush" Color="{x:Static local:Theme+Logo.ShadowColor}" />
 
   <SolidColorBrush x:Key="ScenarioSelectBackdropBrush" Color="{x:Static local:Theme+ScenarioSelect.BackdropColor}" />
+  <SolidColorBrush x:Key="ScenarioSelectSmokeBrush" Color="{x:Static local:Theme+ScenarioSelect.SmokeColor}" />
   <SolidColorBrush x:Key="ScenarioSelectDividerBrush" Color="{DynamicResource AccentColor}" Opacity="0.37" />
   <SolidColorBrush x:Key="ScenarioSelectRowHoverBrush" Color="{DynamicResource AccentColor}" Opacity="0.11" />
   <SolidColorBrush x:Key="ScenarioSelectRowSelectedBrush" Color="{DynamicResource AccentColor}" Opacity="0.22" />
@@ -244,6 +263,7 @@
   <SolidColorBrush x:Key="BriefingBackdropBrush" Color="{x:Static local:Theme+Briefing.BackdropColor}" />
   <SolidColorBrush x:Key="BriefingBackdropFadeBrush" Color="{x:Static local:Theme+Briefing.BackdropFadeColor}" />
   <SolidColorBrush x:Key="BriefingObjectiveShadowBrush" Color="{x:Static local:Theme+Briefing.ObjectiveShadowColor}" />
+  <SolidColorBrush x:Key="BriefingVideoBorderBrush" Color="{x:Static local:Theme+Briefing.VideoBorderColor}" />
   <LinearGradientBrush x:Key="BriefingRuleLeadingGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%" Opacity="0.55">
     <GradientStop Offset="0" Color="{DynamicResource AccentFadeColor}" />
     <GradientStop Offset="1" Color="{DynamicResource AccentColor}" />
@@ -251,6 +271,11 @@
   <LinearGradientBrush x:Key="BriefingRuleTrailingGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%" Opacity="0.55">
     <GradientStop Offset="0" Color="{DynamicResource AccentColor}" />
     <GradientStop Offset="1" Color="{DynamicResource AccentFadeColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BriefingVideoBorderGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%">
+    <GradientStop Offset="0.3" Color="{x:Static local:Theme+Briefing.BackdropFadeColor}" />
+    <GradientStop Offset="0.58" Color="{x:Static local:Theme+Briefing.VideoBorderColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+Briefing.VideoBorderColor}" />
   </LinearGradientBrush>
   <RadialGradientBrush x:Key="BriefingBackdropGradientBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
     <GradientStop Offset="0" Color="{x:Static local:Theme+Briefing.BackdropColor}" />
@@ -273,9 +298,6 @@
   <SolidColorBrush x:Key="TabBarOrnamentBrush" Color="{x:Static local:Theme+TabBar.OrnamentColor}" />
   <SolidColorBrush x:Key="TabBarPatternBrush" Color="{x:Static local:Theme+TabBar.PatternColor}" />
   <SolidColorBrush x:Key="TabBarPatternDarkBrush" Color="{x:Static local:Theme+TabBar.PatternDarkColor}" />
-  <SolidColorBrush x:Key="TabBarHotkeyFaceBrush" Color="{x:Static local:Theme+TabBar.HotkeyFaceColor}" />
-  <SolidColorBrush x:Key="TabBarHotkeyHoverFaceBrush" Color="{x:Static local:Theme+TabBar.HotkeyHoverFaceColor}" />
-  <SolidColorBrush x:Key="TabBarHotkeyTextBrush" Color="{x:Static local:Theme+TabBar.HotkeyTextColor}" />
   <SolidColorBrush x:Key="TabBarOrnamentShadowBrush" Color="{x:Static local:Theme+TabBar.OrnamentShadowColor}" />
   <LinearGradientBrush x:Key="TabBarBackgroundGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%">
     <GradientStop Offset="0" Color="{x:Static local:Theme+TabBar.BackgroundColor}" />
@@ -401,6 +423,11 @@
   <SolidColorBrush x:Key="UnitPortraitHitpointsCriticalBrush" Color="{x:Static local:Theme+UnitPortrait.HitpointsCriticalColor}" />
   <SolidColorBrush x:Key="UnitPortraitHitpointsOutlineBrush" Color="{x:Static local:Theme+UnitPortrait.HitpointsOutlineColor}" />
   <SolidColorBrush x:Key="UnitPortraitHitpointsShadowBrush" Color="{x:Static local:Theme+UnitPortrait.HitpointsShadowColor}" />
+  <SolidColorBrush x:Key="UnitPortraitHighLevel1Brush" Color="{x:Static local:Theme+UnitPortrait.HighLevel1Color}" />
+  <SolidColorBrush x:Key="UnitPortraitHighLevel2Brush" Color="{x:Static local:Theme+UnitPortrait.HighLevel2Color}" />
+  <SolidColorBrush x:Key="UnitPortraitHighLevel3Brush" Color="{x:Static local:Theme+UnitPortrait.HighLevel3Color}" />
+  <SolidColorBrush x:Key="UnitPortraitHighLevelShadowBrush" Color="{x:Static local:Theme+UnitPortrait.HighLevelShadowColor}" />
+  <SolidColorBrush x:Key="UnitPortraitHighLevelOutlineBrush" Color="{x:Static local:Theme+UnitPortrait.HighLevelOutlineColor}" />
   <SolidColorBrush x:Key="UnitNameShadowBrush" Color="{x:Static local:Theme+UnitName.ShadowColor}" />
   <LinearGradientBrush x:Key="UnitPortraitLostHitpointsGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
     <GradientStop Offset="0" Color="{x:Static local:Theme+UnitPortrait.LostHitpointsEdgeColor}" />
@@ -686,6 +713,66 @@
     <GradientStop Offset="0.5" Color="{DynamicResource AccentSecondaryColor}" />
     <GradientStop Offset="1" Color="{DynamicResource AccentSecondaryDarkColor}" />
   </LinearGradientBrush>
+  <SolidColorBrush x:Key="InventorySlotEquipmentBorderLightBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.BorderLightColor}" />
+  <SolidColorBrush x:Key="InventorySlotEquipmentBorderBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.BorderColor}" />
+  <SolidColorBrush x:Key="InventorySlotEquipmentBorderDarkBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.BorderDarkColor}" />
+  <SolidColorBrush x:Key="InventorySlotEquipmentFaceTopBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.FaceTopColor}" />
+  <SolidColorBrush x:Key="InventorySlotEquipmentFaceBottomBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.FaceBottomColor}" />
+  <SolidColorBrush x:Key="InventorySlotEquipmentHoverFaceTopBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.HoverFaceTopColor}" />
+  <SolidColorBrush x:Key="InventorySlotEquipmentHoverFaceBottomBrush" Color="{x:Static local:Theme+InventorySlot+Equipment.HoverFaceBottomColor}" />
+  <LinearGradientBrush x:Key="InventorySlotEquipmentBorderGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Equipment.BorderLightColor}" />
+    <GradientStop Offset="0.5" Color="{x:Static local:Theme+InventorySlot+Equipment.BorderColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Equipment.BorderDarkColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InventorySlotEquipmentFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Equipment.FaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Equipment.FaceBottomColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InventorySlotEquipmentHoverFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Equipment.HoverFaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Equipment.HoverFaceBottomColor}" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="InventorySlotValuableBorderLightBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.BorderLightColor}" />
+  <SolidColorBrush x:Key="InventorySlotValuableBorderBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.BorderColor}" />
+  <SolidColorBrush x:Key="InventorySlotValuableBorderDarkBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.BorderDarkColor}" />
+  <SolidColorBrush x:Key="InventorySlotValuableFaceTopBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.FaceTopColor}" />
+  <SolidColorBrush x:Key="InventorySlotValuableFaceBottomBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.FaceBottomColor}" />
+  <SolidColorBrush x:Key="InventorySlotValuableHoverFaceTopBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.HoverFaceTopColor}" />
+  <SolidColorBrush x:Key="InventorySlotValuableHoverFaceBottomBrush" Color="{x:Static local:Theme+InventorySlot+Valuable.HoverFaceBottomColor}" />
+  <LinearGradientBrush x:Key="InventorySlotValuableBorderGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Valuable.BorderLightColor}" />
+    <GradientStop Offset="0.5" Color="{x:Static local:Theme+InventorySlot+Valuable.BorderColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Valuable.BorderDarkColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InventorySlotValuableFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Valuable.FaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Valuable.FaceBottomColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InventorySlotValuableHoverFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Valuable.HoverFaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Valuable.HoverFaceBottomColor}" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="InventorySlotSpecialBorderLightBrush" Color="{x:Static local:Theme+InventorySlot+Special.BorderLightColor}" />
+  <SolidColorBrush x:Key="InventorySlotSpecialBorderBrush" Color="{x:Static local:Theme+InventorySlot+Special.BorderColor}" />
+  <SolidColorBrush x:Key="InventorySlotSpecialBorderDarkBrush" Color="{x:Static local:Theme+InventorySlot+Special.BorderDarkColor}" />
+  <SolidColorBrush x:Key="InventorySlotSpecialFaceTopBrush" Color="{x:Static local:Theme+InventorySlot+Special.FaceTopColor}" />
+  <SolidColorBrush x:Key="InventorySlotSpecialFaceBottomBrush" Color="{x:Static local:Theme+InventorySlot+Special.FaceBottomColor}" />
+  <SolidColorBrush x:Key="InventorySlotSpecialHoverFaceTopBrush" Color="{x:Static local:Theme+InventorySlot+Special.HoverFaceTopColor}" />
+  <SolidColorBrush x:Key="InventorySlotSpecialHoverFaceBottomBrush" Color="{x:Static local:Theme+InventorySlot+Special.HoverFaceBottomColor}" />
+  <LinearGradientBrush x:Key="InventorySlotSpecialBorderGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Special.BorderLightColor}" />
+    <GradientStop Offset="0.5" Color="{x:Static local:Theme+InventorySlot+Special.BorderColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Special.BorderDarkColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InventorySlotSpecialFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Special.FaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Special.FaceBottomColor}" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InventorySlotSpecialHoverFaceGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
+    <GradientStop Offset="0" Color="{x:Static local:Theme+InventorySlot+Special.HoverFaceTopColor}" />
+    <GradientStop Offset="1" Color="{x:Static local:Theme+InventorySlot+Special.HoverFaceBottomColor}" />
+  </LinearGradientBrush>
   <LinearGradientBrush x:Key="PlateGlossGradientBrush" StartPoint="50%,0%" EndPoint="50%,100%">
     <GradientStop Offset="0" Color="{x:Static local:Theme+Plate.GlossFadeColor}" />
     <GradientStop Offset="1" Color="{x:Static local:Theme+Plate.GlossColor}" />
@@ -939,6 +1026,7 @@
   <SolidColorBrush x:Key="WorldHighlightSelectedBrush" Color="{x:Static local:Theme+World+Highlight.SelectedColor}" />
   <SolidColorBrush x:Key="WorldHighlightExhaustedBrush" Color="{x:Static local:Theme+World+Highlight.ExhaustedColor}" />
   <SolidColorBrush x:Key="WorldHighlightHostileBrush" Color="{x:Static local:Theme+World+Highlight.HostileColor}" />
+  <SolidColorBrush x:Key="WorldHighlightRiotBrush" Color="{x:Static local:Theme+World+Highlight.RiotColor}" />
 
   <SolidColorBrush x:Key="WorldReachFillBrush" Color="{x:Static local:Theme+World+Reach.FillColor}" />
   <SolidColorBrush x:Key="WorldReachFeatherBrush" Color="{x:Static local:Theme+World+Reach.FeatherColor}" />
@@ -965,6 +1053,8 @@
   <SolidColorBrush x:Key="WorldWaterSkyBrush" Color="{x:Static local:Theme+World+Water.SkyColor}" />
   <SolidColorBrush x:Key="WorldWaterFoamBrush" Color="{x:Static local:Theme+World+Water.FoamColor}" />
   <SolidColorBrush x:Key="WorldWaterSunBrush" Color="{x:Static local:Theme+World+Water.SunColor}" />
+  <SolidColorBrush x:Key="WorldMountainCloudLightBrush" Color="{x:Static local:Theme+World+MountainCloud.LightColor}" />
+  <SolidColorBrush x:Key="WorldMountainCloudShadowBrush" Color="{x:Static local:Theme+World+MountainCloud.ShadowColor}" />
 
   <SolidColorBrush x:Key="WorldRaceHumanBrush" Color="{x:Static local:Theme+World+Race.HumanColor}" />
   <SolidColorBrush x:Key="WorldRaceUndeadBrush" Color="{x:Static local:Theme+World+Race.UndeadColor}" />
@@ -1005,6 +1095,15 @@
   <SolidColorBrush x:Key="MinimapViewportBrush" Color="{x:Static local:Theme+Minimap.ViewportColor}" />
   <SolidColorBrush x:Key="MinimapMarkerOutlineBrush" Color="{x:Static local:Theme+Minimap.MarkerOutlineColor}" />
   <SolidColorBrush x:Key="MinimapCapitalInsetBrush" Color="{x:Static local:Theme+Minimap.CapitalInsetColor}" />
+  <SolidColorBrush x:Key="MinimapSiteBrush" Color="{x:Static local:Theme+Minimap.SiteColor}" />
+  <SolidColorBrush x:Key="MinimapRuinBrush" Color="{x:Static local:Theme+Minimap.RuinColor}" />
+  <SolidColorBrush x:Key="MinimapLootedRuinBrush" Color="{x:Static local:Theme+Minimap.LootedRuinColor}" />
+  <SolidColorBrush x:Key="MinimapGoldBrush" Color="{x:Static local:Theme+Minimap.GoldColor}" />
+  <SolidColorBrush x:Key="MinimapDeathManaBrush" Color="{x:Static local:Theme+Minimap.DeathManaColor}" />
+  <SolidColorBrush x:Key="MinimapRuneManaBrush" Color="{x:Static local:Theme+Minimap.RuneManaColor}" />
+  <SolidColorBrush x:Key="MinimapLifeManaBrush" Color="{x:Static local:Theme+Minimap.LifeManaColor}" />
+  <SolidColorBrush x:Key="MinimapInfernalManaBrush" Color="{x:Static local:Theme+Minimap.InfernalManaColor}" />
+  <SolidColorBrush x:Key="MinimapGroveManaBrush" Color="{x:Static local:Theme+Minimap.GroveManaColor}" />
   <SolidColorBrush x:Key="MinimapPortraitHoverOverlayBrush" Color="{x:Static local:Theme+Minimap.PortraitHoverOverlayColor}" />
   <SolidColorBrush x:Key="MinimapDirectionTextBrush" Color="{x:Static local:Theme+Minimap.DirectionTextColor}" />
 </ResourceDictionary>

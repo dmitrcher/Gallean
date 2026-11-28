@@ -4,42 +4,53 @@ namespace Gallean.Client;
 
 internal sealed class ThiefActionResultScreenViewModel : AbstractScreenViewModel
 {
-    private ThiefActionResultScreenViewModel(string title, string text, WorldThiefActionType type, bool isSuccess)
+    private ThiefActionResultScreenViewModel(
+        TextSpans title,
+        string text,
+        WorldThiefActionType type,
+        string actionName,
+        bool isSuccess)
     {
         IsSuccess = isSuccess;
         Title = title;
         Text = text;
+        ActionName = actionName;
+        ActionIcon = ThiefActionIconResolver.Resolve(type);
         ImageKey = new AssetSpriteKey.ThiefActionImage(type, IsLarge: true);
     }
 
     public bool IsSuccess { get; }
-    public string Title { get; }
+    public TextSpans Title { get; }
     public string Text { get; }
+    public string ActionName { get; }
+    public IconMoniker ActionIcon { get; }
     public AssetSpriteKey.ThiefActionImage ImageKey { get; }
+
+    public override bool CanContinue => true;
 
     public static ThiefActionResultScreenViewModel CreateMineResult(
         WorldThiefActionType type,
+        string actionName,
         bool isSuccess)
     {
-        string title = FormatMineTitle(isSuccess);
+        TextSpans title = FormatMineTitle(isSuccess);
         string text = FormatMineText(type, isSuccess);
 
-        return new ThiefActionResultScreenViewModel(title, text, type, isSuccess);
+        return new ThiefActionResultScreenViewModel(title, text, type, actionName, isSuccess);
     }
 
     public static ThiefActionResultScreenViewModel CreateTheirResult(
         WorldThiefActionType type,
+        string actionName,
         WorldUnitGroup target,
         bool isSuccess,
         string theirLordName)
     {
-        string title = Tr("Thief actions");
+        TextSpans title = TrSpans("Thief actions");
         string text = FormatTheirText(type, target, isSuccess, theirLordName);
 
-        return new ThiefActionResultScreenViewModel(title, text, type, isSuccess);
+        return new ThiefActionResultScreenViewModel(title, text, type, actionName, isSuccess);
     }
-
-    public override bool CanContinue => true;
 
     protected override bool TryClose()
     {
@@ -48,15 +59,15 @@ internal sealed class ThiefActionResultScreenViewModel : AbstractScreenViewModel
         return true;
     }
 
-    private static string FormatMineTitle(bool isSuccess)
+    private static TextSpans FormatMineTitle(bool isSuccess)
     {
         if (isSuccess)
         {
-            return Tr("Success!");
+            return TrSpans("Success!");
         }
         else
         {
-            return Tr("Failure!");
+            return TrSpans("Failure!");
         }
     }
 

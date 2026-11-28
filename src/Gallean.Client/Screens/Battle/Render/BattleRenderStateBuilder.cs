@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Gallean.Common;
+using Gallean.Configuration;
 using Gallean.Engine;
 using static Gallean.Client.BattleRenderState;
 using static Gallean.Client.BattleUnitState;
@@ -16,6 +17,7 @@ internal sealed class BattleRenderStateBuilder(
     IAssetMetadataProvider assets,
     AssetSpriteKey.BattleBackground background,
     BattleEnvironment environment,
+    BattlePositions positions,
     bool isAiTurn,
     BattleActionTarget? selectedTarget,
     IReadOnlyDictionary<BattleGridTile, BattleActionTarget> actionTargets,
@@ -53,6 +55,7 @@ internal sealed class BattleRenderStateBuilder(
 
     public BattleRenderState BuildState()
     {
+        BattleMarkerConfiguration markerConfiguration = ResolveMarkerConfiguration(background);
         BattleRainConfiguration? rainConfiguration = ResolveRainConfiguration(background, environment);
         BattleLightConfiguration lightConfiguration = ResolveLightConfiguration(background, environment, rainConfiguration);
         IReadOnlyList<BattleFluidConfiguration> fluids = ResolveFluidConfiguration(background);
@@ -73,6 +76,7 @@ internal sealed class BattleRenderStateBuilder(
 
         return new BattleRenderState(
             background,
+            markerConfiguration,
             units,
             placeholders,
             hitTargets,
@@ -95,12 +99,15 @@ internal sealed class BattleRenderStateBuilder(
             (int row, int column) = GetPanelCell(position, isLarge, isFacingRight);
             int columnSpan = isLarge ? 2 : 1;
             BattleGridTile tile = new(side, position);
-            BattleSide facing = GetFacing(unit, side);
+            BattlePosition battlePosition = positions.GetPosition(side);
+            BattleSide facing = GetFacing(unit, battlePosition);
             HighlightType highlightType = ResolveUnitHighlightType(tile);
             Color? marker = ResolveGridMarker(highlightType);
             Presence presence = ResolvePresence(unit);
             bool isCurrent = IsUnitCurrent(unit, presence);
             UnitExperience experience = stats.GetBattleUnitExperience(baseState, unit.Id);
+            UnitDefinition definition = definitions.GetUnit(unit.DefinitionId);
+            int highLevelRank = UnitHighLevelRankResolver.Resolve(definition, unit.Level);
             IReadOnlyList<UnitModifierViewModel> modifiers = UnitModifierViewModel.CreateAll(unit, definitions, texts);
 
             units.Add(new BattleGridUnitViewModel(
@@ -115,6 +122,7 @@ internal sealed class BattleRenderStateBuilder(
                 maxHitpoints,
                 presence,
                 experience.IsPendingUpgrade,
+                highLevelRank,
                 isCurrent,
                 marker,
                 BuildFeedback(unit, presence),
@@ -143,16 +151,25 @@ internal sealed class BattleRenderStateBuilder(
 
     public IReadOnlyList<BattleGridTileViewModel> BuildTiles(BattleSide side, bool isFacingRight)
     {
+        UnitGrid<BattleUnit> grid = baseState.GetGrid(side);
         List<BattleGridTileViewModel> tiles = [];
 
-        foreach (BattleGridTile tile in GetSummonTiles())
+        foreach ((BattleGridTile tile, BattleActionTarget target) in actionTargets)
         {
             if (tile.Side == side)
             {
                 (int row, int column) = GetPanelCell(tile.Position, isLarge: false, isFacingRight);
-                HighlightType highlightType = ResolvePlaceholderHighlightType(tile);
 
-                tiles.Add(new BattleGridTileViewModel(tile, row, column, ResolveGridMarker(highlightType)));
+                if (target is BattleActionTarget.Summon)
+                {
+                    HighlightType highlightType = ResolvePlaceholderHighlightType(tile);
+
+                    tiles.Add(new BattleGridTileViewModel(tile, row, column, ResolveGridMarker(highlightType)));
+                }
+                else if (target is BattleActionTarget.Unit && grid[tile.Position] is null)
+                {
+                    tiles.Add(new BattleGridTileViewModel(tile, row, column, marker: null));
+                }
             }
         }
 
@@ -218,8 +235,10 @@ internal sealed class BattleRenderStateBuilder(
         foreach (BattleGridTile tile in GetSummonTiles())
         {
             HighlightType highlightType = ResolvePlaceholderHighlightType(tile);
+            BattlePosition battlePosition = positions.GetPosition(tile.Side);
+            BattleGridFootprint footprint = new(battlePosition, tile.Position, IsLarge: false);
 
-            result.Add(new Placeholder(tile, ResolveGroundMarker(highlightType)));
+            result.Add(new Placeholder(footprint, ResolveGroundMarker(highlightType)));
         }
 
         return result;
@@ -271,7 +290,9 @@ internal sealed class BattleRenderStateBuilder(
         {
             if (unit.Presence != Presence.Absent)
             {
-                BattleGridTile tile = new(unit.Footprint.Side, unit.Footprint.Position);
+                BattleGridFootprint footprint = unit.Footprint;
+                BattleSide side = positions.GetSide(footprint.BattlePosition);
+                BattleGridTile tile = new(side, footprint.Position);
 
                 targets.Add(new HitTarget(tile, ResolveHitBounds(unit)));
             }
@@ -279,9 +300,11 @@ internal sealed class BattleRenderStateBuilder(
 
         foreach (Placeholder placeholder in placeholders)
         {
-            BattleGridFootprint footprint = new(placeholder.Tile.Side, placeholder.Tile.Position, IsLarge: false);
+            BattleGridFootprint footprint = placeholder.Footprint;
+            BattleSide side = positions.GetSide(footprint.BattlePosition);
+            BattleGridTile tile = new(side, footprint.Position);
 
-            targets.Add(new HitTarget(placeholder.Tile, BattleRenderLayout.GetPlaceholderBounds(footprint)));
+            targets.Add(new HitTarget(tile, BattleRenderLayout.GetPlaceholderBounds(footprint)));
         }
 
         return targets;
@@ -333,12 +356,13 @@ internal sealed class BattleRenderStateBuilder(
 
         foreach ((BattleUnit unit, GridPosition position) in grid.GetUnits())
         {
-            BattleGridFootprint footprint = new(side, position, grid.IsLargeAt(position));
+            BattleGridTile tile = new(side, position);
+            BattlePosition battlePosition = positions.GetPosition(side);
+            BattleGridFootprint footprint = new(battlePosition, position, grid.IsLargeAt(position));
             UnitDefinitionId definitionId = unit.DefinitionId;
             UnitDefinition definition = definitions.GetUnit(definitionId);
 
-            BattleGridTile tile = new(side, position);
-            BattleSide facing = GetFacing(unit, side);
+            BattleSide facing = GetFacing(unit, footprint.BattlePosition);
             Presence presence = ResolvePresence(unit);
             HighlightType highlightType = ResolveUnitHighlightType(tile);
             Color? marker = ResolveGroundMarker(highlightType);
@@ -382,7 +406,7 @@ internal sealed class BattleRenderStateBuilder(
             }
         }
 
-        return TimeSpan.FromTicks(StableHash.Combine((int)footprint.Side, footprint.Position.ToIndex()) % TimeSpan.TicksPerSecond);
+        return TimeSpan.FromTicks(StableHash.Combine((int)footprint.BattlePosition, footprint.Position.ToIndex()) % TimeSpan.TicksPerSecond);
     }
 
     private static Presence ResolvePresence(BattleUnit unit)
@@ -401,15 +425,17 @@ internal sealed class BattleRenderStateBuilder(
         }
     }
 
-    private static BattleSide GetFacing(BattleUnit unit, BattleSide side)
+    private static BattleSide GetFacing(BattleUnit unit, BattlePosition battlePosition)
     {
+        BattleSide facing = battlePosition.GetFacing();
+
         if (unit.HasAnyStatusEffect<BattleRetreatStatusEffect, BattleRetreatedStatusEffect>())
         {
-            return side.GetOpposite();
+            return facing.GetOpposite();
         }
         else
         {
-            return side;
+            return facing;
         }
     }
 
@@ -504,8 +530,20 @@ internal sealed class BattleRenderStateBuilder(
         else
         {
             BattleActionTarget? actionTarget = actionTargets.GetValueOrDefault(tile);
+            bool isReachable;
 
-            if (actionTarget is BattleActionTarget.Unit)
+            if (tileUnit is not null &&
+                actionTarget is BattleActionTarget.Unit unitTarget &&
+                unitTarget.Units.Contains(tileUnit.Id))
+            {
+                isReachable = true;
+            }
+            else
+            {
+                isReachable = false;
+            }
+
+            if (isReachable)
             {
                 if (isAlly)
                 {
@@ -583,6 +621,36 @@ internal sealed class BattleRenderStateBuilder(
         return configuration with { Storm = ResolveStormConfiguration(environment, rainConfiguration) };
     }
 
+    private static BattleMarkerConfiguration ResolveMarkerConfiguration(AssetSpriteKey.BattleBackground background)
+    {
+        return (background.Location, background.Variant) switch
+        {
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Dwarf }, 0) => new BattleMarkerConfiguration(0.45, 0.45),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Elf }, 0) => new BattleMarkerConfiguration(0.40, 0.55),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Elf }, 1) => new BattleMarkerConfiguration(0.40, 0.60),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Heretic }, 0) => new BattleMarkerConfiguration(0.40, 0.70),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Heretic }, 1) => new BattleMarkerConfiguration(0.40, 0.45),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Heretic }, 2) => new BattleMarkerConfiguration(0.40, 0.55),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Human }, 1) => new BattleMarkerConfiguration(0.40, 0.55),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Neutral }, 2) => new BattleMarkerConfiguration(0.40, 0.65),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Undead }, 0) => new BattleMarkerConfiguration(0.45, 0.70),
+            (AssetSpriteKey.BattleLocation.Terrain { Value: WorldMapTerrain.Undead }, 1) => new BattleMarkerConfiguration(0.40, 0.45),
+            (AssetSpriteKey.BattleLocation.Terrain, _) => new BattleMarkerConfiguration(0.40, 0.50),
+            (AssetSpriteKey.BattleLocation.City, 1 or 2) => new BattleMarkerConfiguration(0.40, 0.55),
+            (AssetSpriteKey.BattleLocation.City, 4) => new BattleMarkerConfiguration(0.50, 0.75),
+            (AssetSpriteKey.BattleLocation.City, _) => new BattleMarkerConfiguration(0.40, 0.60),
+            (AssetSpriteKey.BattleLocation.Ruin, 0) => new BattleMarkerConfiguration(0.45, 0.45),
+            (AssetSpriteKey.BattleLocation.Ruin, 1) => new BattleMarkerConfiguration(0.40, 0.45),
+            (AssetSpriteKey.BattleLocation.Ruin, _) => new BattleMarkerConfiguration(0.40, 0.50),
+            (AssetSpriteKey.BattleLocation.Capital { Race: WorldRace.Dwarf }, _) => new BattleMarkerConfiguration(0.45, 0.75),
+            (AssetSpriteKey.BattleLocation.Capital { Race: WorldRace.Elf or WorldRace.Heretic }, _) => new BattleMarkerConfiguration(0.40, 0.60),
+            (AssetSpriteKey.BattleLocation.Capital { Race: WorldRace.Undead }, _) => new BattleMarkerConfiguration(0.40, 0.55),
+            (AssetSpriteKey.BattleLocation.Capital, _) => new BattleMarkerConfiguration(0.40, 0.50),
+            (AssetSpriteKey.BattleLocation.Boat, 1) => new BattleMarkerConfiguration(0.40, 0.65),
+            (AssetSpriteKey.BattleLocation.Boat, _) => new BattleMarkerConfiguration(0.40, 0.60)
+        };
+    }
+
     private static IReadOnlyList<BattleLight> ResolveBackgroundLights(AssetSpriteKey.BattleBackground background)
     {
         return (background.Location, background.Variant) switch
@@ -640,8 +708,7 @@ internal sealed class BattleRenderStateBuilder(
                 BattleLight.MakeGlowingWater(new Point(657, 167), range: 78, power: 2.04)
             ],
             (AssetSpriteKey.BattleLocation.Capital, _) => [],
-            (AssetSpriteKey.BattleLocation.Boat, _) => [],
-            _ => throw new ArgumentOutOfRangeException(nameof(background), background, null)
+            (AssetSpriteKey.BattleLocation.Boat, _) => []
         };
     }
 
@@ -666,8 +733,7 @@ internal sealed class BattleRenderStateBuilder(
             (AssetSpriteKey.BattleLocation.Capital { Race: WorldRace.Elf }, _) => [FluidWaterConfiguration],
             (AssetSpriteKey.BattleLocation.Capital, _) => [],
             (AssetSpriteKey.BattleLocation.Boat, 0 or 1) => [FluidFogConfiguration],
-            (AssetSpriteKey.BattleLocation.Boat, _) => [],
-            _ => throw new ArgumentOutOfRangeException(nameof(background), background, null)
+            (AssetSpriteKey.BattleLocation.Boat, _) => []
         };
     }
 
@@ -689,8 +755,7 @@ internal sealed class BattleRenderStateBuilder(
             (AssetSpriteKey.BattleLocation.Ruin, _) => RainType.None,
             (AssetSpriteKey.BattleLocation.Capital, _) => RainType.None,
             (AssetSpriteKey.BattleLocation.Boat, 0) => RainType.Always,
-            (AssetSpriteKey.BattleLocation.Boat, _) => RainType.None,
-            _ => throw new ArgumentOutOfRangeException(nameof(background), background, null)
+            (AssetSpriteKey.BattleLocation.Boat, _) => RainType.None
         };
     }
 

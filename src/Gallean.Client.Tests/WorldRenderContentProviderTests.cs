@@ -26,8 +26,8 @@ public sealed class WorldRenderContentProviderTests
     private static WorldRenderState BuildState()
     {
         const int side = 6;
-        List<MapTile> tiles = new(side * side);
-        List<FogTile> fogTiles = new(side * side);
+        List<MapTile> tiles = [with(side * side)];
+        List<FogTile> fogTiles = [with(side * side)];
         List<MapObject> objects = [];
         ImmutableArray<WorldMapCell>.Builder cells = ImmutableArray.CreateBuilder<WorldMapCell>(side * side);
 
@@ -62,6 +62,7 @@ public sealed class WorldRenderContentProviderTests
             MapObjects: [.. objects.OrderBy(item => item.Depth)],
             Stacks: [],
             Animation: null,
+            TerrainExpansion: null,
             Clouds: [],
             FogTiles: fogTiles,
             SelectedPath: null,
@@ -207,7 +208,7 @@ public sealed class WorldRenderContentProviderTests
         WorldRenderState plain = BuildState();
         WorldRenderState state = plain with
         {
-            Animation = new TerrainExpansion(
+            TerrainExpansion = new TerrainExpansionAnimation(
                 new AssetSoundKey.Occupy(),
                 new MapTerrain(
                     plain.Terrain.Map,

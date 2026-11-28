@@ -160,7 +160,7 @@ internal sealed partial class GameAudioSource(
             {
                 AssetSoundKey.CapitalMusic key = new(race, variant);
 
-                yield return OptionalSound(key, source => source.Audio.GetMusic(Audio.CapitalMusic(key.Race), key.Variant));
+                yield return OptionalSound(key, source => source.Audio.GetCapitalMusic(key));
             }
         }
 
@@ -308,9 +308,9 @@ internal sealed partial class GameAudioSource(
             return null;
         }
 
-        if (database.BriefingVoices.TryGetValue(scenarioId, out int number))
+        if (Audio.ElfBriefingVoices.TryGetValue(scenarioId, out string? name))
         {
-            return GetBriefingRecording(briefingVoices, number);
+            return GetBriefingRecording(briefingVoices, name);
         }
         else if (database.BriefingVideos.TryGetValue(scenarioId, out string? video))
         {
@@ -322,9 +322,8 @@ internal sealed partial class GameAudioSource(
         }
     }
 
-    private static AssetSound? GetBriefingRecording(GameMusicSource briefingVoices, int number)
+    private static AssetSound? GetBriefingRecording(GameMusicSource briefingVoices, string name)
     {
-        string name = Audio.BriefingVoice(number);
         AssetSound? voice = PickVariant(briefingVoices.GetMusic([name]), variant: 0);
 
         if (voice is null)
@@ -368,6 +367,20 @@ internal sealed partial class GameAudioSource(
         if (music is not null)
         {
             return PickVariant(music.GetMusic(names), variant);
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    private AssetSound? GetCapitalMusic(AssetSoundKey.CapitalMusic key)
+    {
+        IReadOnlyList<string> names = Audio.CapitalMusic(key.Race);
+
+        if (key.Variant < names.Count)
+        {
+            return GetMusic([names[key.Variant]], variant: 0);
         }
         else
         {

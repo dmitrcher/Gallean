@@ -4,7 +4,7 @@ using Gallean.Common;
 
 namespace Gallean.Engine;
 
-internal static class BattleAttackCalculator
+internal static partial class BattleAttackCalculator
 {
     public sealed record AttackInfo(
         ImmutableArray<UnitAttackDefinition> Attacks,
@@ -127,11 +127,14 @@ internal static class BattleAttackCalculator
         else
         {
             ImmutableArray<UnitAttackDefinitionId> attackIds = [.. attacks.Select(definition => definition.Id)];
-            List<BattleUnitId> targetIds = [.. targets.Targets.GetUnitIds()];
+            BattleUnitId[] targetIds = [.. targets.Targets.GetUnitIds()];
+            context.Random.Shuffle(targetIds);
+
+            BattleUnitAttackStepEvent step = new(attackerId, attackIds, [.. targetIds], 0, [], 0);
 
             if (attack.Reach != UnitAttackReach.All)
             {
-                BattleAttackResult stepResult = ResolveAttackStep(state, context, attackerId, targetIds[0], attackIds, 0);
+                BattleAttackResult stepResult = ResolveAttackStep(state, context, step);
 
                 if (stepResult.Failed)
                 {
@@ -140,14 +143,10 @@ internal static class BattleAttackCalculator
             }
 
             List<BattleEvent> events = [];
-            int accuracyReductionPerTarget = GetAccuracyReductionPerTarget(state, context, attackerId);
-            int accuracyReduction = 0;
 
-            foreach (BattleUnitId targetId in targetIds)
+            if (targetIds.Length > 0)
             {
-                events.Add(new BattleUnitAttackStepEvent(attackerId, targetId, attackIds, accuracyReduction));
-
-                accuracyReduction += accuracyReductionPerTarget;
+                events.Add(step);
             }
 
             return new AttackInfo(attacks, targets.Targets, events, null);
@@ -167,85 +166,82 @@ internal static class BattleAttackCalculator
             return new TargetInfo(SummonAttackResolver.Instance.GetTargets(state, attackerId, target, attack), null);
         }
 
-        BattleUnitId? targetUnitId = target.GetUnitId();
-        if (targetUnitId is null)
-        {
-            return new TargetInfo([], BattleCommandError.AttackRequiresUnitTarget);
-        }
-
         BattleUnit attacker = state.GetUnit(attackerId);
-        BattleUnit targetUnit = state.GetUnit(targetUnitId.Value);
+        TargetResolver.Context resolverContext = new(state, attacker, attack);
 
-        BattleSide? targetSide = GetTargetSide(targetType, attacker);
+        return TargetResolver.Resolve(target, resolverContext);
+    }
 
-        if (targetSide is not null && targetUnit.Side != targetSide)
+    public static BattleAttackResult ResolveAttackStep(BattleState state, IEngineContext context, BattleUnitAttackStepEvent step)
+    {
+        BattleUnitId targetId = step.TargetIds[step.TargetIndex];
+        ImmutableArray<BattleUnitId> nextTargetIds = step.NextTargetIds;
+        UnitAttackDefinition attack = context.Definitions.GetAttack(step.AttackIds[0]);
+        UnitAttackStats attackStats = context.UnitStats.GetBattleAttackStats(state, step.AttackerId, attack);
+        BattleUnit attacker = state.GetUnit(step.AttackerId);
+        BattleAttackResult attackResult;
+
+        if (state.TryGetUnit(targetId) is null)
         {
-            return new TargetInfo([], BattleCommandError.TargetIncorrect);
-        }
-
-        if (attack.Reach == UnitAttackReach.All)
-        {
-            List<BattleAttackTarget> targets = [];
-
-            foreach ((BattleUnit unit, _) in state.GetGrid(targetUnit.Side).GetUnits())
-            {
-                if (CanTarget(unit, attack))
-                {
-                    targets.Add(new BattleAttackUnitTarget(unit.Id));
-                }
-            }
-
-            if (!targets.Contains(target))
-            {
-                return new TargetInfo([], BattleCommandError.TargetIncorrect);
-            }
-
-            return new TargetInfo(targets, null);
+            attackResult = BattleAttackResult.Fail(BattleCommandError.TargetNotInBattle);
         }
         else
         {
-            if (targetType == UnitAttackTargetType.Enemy && !ReachCalculator.IsTargetReachable(state, attacker, targetUnit, attack))
-            {
-                return new TargetInfo([], BattleCommandError.TargetNotReachable);
-            }
+            attackResult = ResolveAttack(
+                state,
+                context,
+                step.AttackerId,
+                targetId,
+                attack,
+                attackStats,
+                step.AccuracyReduction,
+                step.TargetIds.Length);
 
-            return new TargetInfo([target], null);
+            if (attackResult.Failed || attackResult.DidHit || attacker.EquipmentAttackIds.Contains(attack.Id))
+            {
+                nextTargetIds = nextTargetIds.Add(targetId);
+            }
         }
-    }
 
-    public static BattleAttackResult ResolveAttackStep(
-        BattleState state,
-        IEngineContext context,
-        BattleUnitId attackerId,
-        BattleUnitId targetId,
-        ImmutableArray<UnitAttackDefinitionId> attackIds,
-        int accuracyReduction)
-    {
-        List<BattleAttackResult> failed = [];
+        int accuracyReduction = step.AccuracyReduction + attackStats.AccuracyReductionPerTarget;
+        int nextTargetIndex = step.TargetIndex + 1;
+        ImmutableArray<UnitAttackDefinitionId> nextAttackIds = step.AttackIds[1..];
+        BattleUnitAttackStepEvent? nextStep;
 
-        for (int i = 0; i < attackIds.Length; i++)
+        if (nextTargetIndex < step.TargetIds.Length)
         {
-            BattleAttackResult attackResult = ResolveAttack(state, context, attackerId, targetId, attackIds[i], accuracyReduction);
+            nextStep = step with { TargetIndex = nextTargetIndex, NextTargetIds = nextTargetIds, AccuracyReduction = accuracyReduction };
+        }
+        else if (!nextAttackIds.IsEmpty && !nextTargetIds.IsEmpty)
+        {
+            nextStep = new BattleUnitAttackStepEvent(step.AttackerId, nextAttackIds, nextTargetIds, 0, [], accuracyReduction);
+        }
+        else
+        {
+            nextStep = null;
+        }
 
-            ImmutableArray<UnitAttackDefinitionId> remaining = attackIds[(i + 1)..];
+        if (nextStep is null)
+        {
+            return attackResult;
+        }
+        else if (attackResult.Failed)
+        {
+            BattleAttackResult nextResult = ResolveAttackStep(state, context, nextStep);
 
-            if (attackResult.Failed)
-            {
-                failed.Add(attackResult);
-            }
-            else if (attackResult.DidHit && !remaining.IsEmpty)
-            {
-                BattleUnitAttackStepEvent stepEvent = new(attackerId, targetId, remaining, 0);
-
-                return attackResult with { Events = [.. attackResult.Events, stepEvent] };
-            }
-            else
+            if (nextResult.Failed)
             {
                 return attackResult;
             }
+            else
+            {
+                return nextResult;
+            }
         }
-
-        return failed[0];
+        else
+        {
+            return attackResult with { Events = [.. attackResult.Events, nextStep] };
+        }
     }
 
     private static BattleAttackResult ResolveAttack(
@@ -253,20 +249,27 @@ internal static class BattleAttackCalculator
         IEngineContext context,
         BattleUnitId attackerId,
         BattleUnitId targetId,
-        UnitAttackDefinitionId attackId,
-        int accuracyReduction)
+        UnitAttackDefinition attack,
+        UnitAttackStats attackStats,
+        int accuracyReduction,
+        int targetCount)
     {
-        UnitAttackDefinition attack = context.Definitions.GetAttack(attackId);
         IBattleAttackResolver resolver = BattleAttackResolverFactory.Create(attack.Type);
 
         BattleUnit attacker = state.GetUnit(attackerId);
         BattleSideModifiers sideModifiers = state.Modifiers.GetModifiers(attacker.Side);
 
-        UnitAttackStats attackStats = context.UnitStats.GetBattleAttackStats(state, attackerId, attack);
         int accuracy = Math.Clamp(attackStats.Accuracy + sideModifiers.AccuracyBonus, 0, context.Globals.MaxAttackAccuracy);
-        attackStats = attackStats with { Accuracy = Math.Max(0, accuracy - accuracyReduction) };
+        accuracy = Math.Max(0, accuracy - accuracyReduction);
 
-        return resolver.Resolve(state, context, attackerId, new BattleAttackUnitTarget(targetId), attack, attackStats);
+        if (attacker.EquipmentAttackIds.Contains(attack.Id))
+        {
+            accuracy /= targetCount;
+        }
+
+        UnitAttackStats rolledStats = attackStats with { Accuracy = accuracy };
+
+        return resolver.Resolve(state, context, attackerId, new BattleAttackUnitTarget(targetId), attack, rolledStats);
     }
 
     private static ImmutableArray<UnitAttackDefinition> GetAttacks(
@@ -297,55 +300,6 @@ internal static class BattleAttackCalculator
         }
 
         return attacks.ToImmutable();
-    }
-
-    private static BattleSide? GetTargetSide(UnitAttackTargetType targetType, BattleUnit attacker)
-    {
-        return targetType switch
-        {
-            UnitAttackTargetType.Enemy => attacker.Side.GetOpposite(),
-            UnitAttackTargetType.Ally => attacker.Side,
-            UnitAttackTargetType.Any => null,
-            UnitAttackTargetType.Tile => attacker.Side
-        };
-    }
-
-    private static bool CanTarget(BattleUnit unit, UnitAttackDefinition attack)
-    {
-        UnitAttackTypeInfo attackTypeInfo = attack.Type.GetInfo();
-
-        if (attackTypeInfo.TargetsDead)
-        {
-            return unit is { IsAlive: false, IsRevived: false };
-        }
-        else
-        {
-            return unit.IsActive();
-        }
-    }
-
-    private static int GetAccuracyReductionPerTarget(BattleState state, IEngineContext context, BattleUnitId attackerId)
-    {
-        BattleUnit attacker = state.GetUnit(attackerId);
-        UnitDefinition unit = context.Definitions.GetUnit(attacker.DefinitionId);
-
-        if (unit is { Category: UnitCategory.Leader, Attack.Reach: UnitAttackReach.All })
-        {
-            WorldRaceDefinition race = context.Definitions.GetRace(unit.Race);
-
-            if (race.Leaders.Contains(unit.Id))
-            {
-                return context.Globals.AccuracyReductionPerTarget;
-            }
-            else
-            {
-                return 0;
-            }
-        }
-        else
-        {
-            return 0;
-        }
     }
 
     private static bool CanUseAlternativeAttack(

@@ -8,18 +8,17 @@ namespace Gallean.Client;
 
 internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
 {
-    private static readonly TimeSpan RestorePanelsDelay = TimeSpan.FromSeconds(4.0);
+    private static readonly TimeSpan RestoreUiDelay = TimeSpan.FromSeconds(4.0);
 
     private WorldPlayerBuildingDefinitionId? selectedBuildingId;
     private WorldPlayerBuildingDefinitionId? constructedBuildingId;
 
-    private readonly ManagementScreenViewModel screen;
     private readonly CleanupList assetLeases = new();
 
     public BuildingTabViewModel(GameModel gameModel, GameViewModel gameViewModel, ManagementScreenViewModel screen)
         : base(gameModel, gameViewModel)
     {
-        this.screen = screen;
+        Screen = screen;
 
         Game.PropertyChanged += OnGamePropertyChanged;
         Game.Alert.PropertyChanged += OnAlertPropertyChanged;
@@ -29,7 +28,8 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
     }
 
     public override string TabHeader => Tr("Buildings");
-    public bool IsInForeground => ReferenceEquals(Game.TopScreen, screen) && Game.Alert.Current is null;
+    public ManagementScreenViewModel Screen { get; }
+    public bool IsInForeground => ReferenceEquals(Game.TopScreen, Screen) && Game.Alert.Current is null;
 
     [ObservableProperty]
     public partial BuildingGraphViewModel Graph { get; private set; } = BuildingGraphViewModel.Empty;
@@ -43,7 +43,7 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
     public partial CapitalSceneViewModel? CapitalScene { get; private set; }
 
     [ObservableProperty]
-    public partial bool PanelsVisible { get; private set; } = true;
+    public partial bool IsUiVisible { get; private set; } = true;
 
     public string ConstructText => Tr("Build {0}", SelectedBuilding?.Name);
 
@@ -57,7 +57,7 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
         if (!isSelected && constructedBuildingId is not null)
         {
             constructedBuildingId = null;
-            PanelsVisible = true;
+            IsUiVisible = true;
             RefreshView();
         }
     }
@@ -104,31 +104,38 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
     [RelayCommand(CanExecute = nameof(CanConstruct))]
     private async Task ConstructAsync()
     {
-        if (SelectedBuilding is null)
+        if (SelectedBuilding is null || SelectedBuilding.BuildingId is null)
         {
             return;
         }
 
         BuildingNodeViewModel building = SelectedBuilding;
+        WorldPlayerBuildingDefinitionId buildingId = SelectedBuilding.BuildingId.Value;
 
-        constructedBuildingId = building.BuildingId;
+        constructedBuildingId = buildingId;
 
-        if (await TryDispatchWorldActionAsync(new WorldConstructBuildingCommand(ViewPlayerId, building.BuildingId)))
+        if (await TryDispatchWorldActionAsync(new WorldConstructBuildingCommand(ViewPlayerId, buildingId)))
         {
             Game.PlaySound(new AssetSoundKey.BuildingConstruct());
             Game.ShowInfo(IconMoniker.Capital, Tr("Building constructed"), building.Name);
             selectedBuildingId = null;
-            PanelsVisible = false;
-            RestorePanelsAsync(building.BuildingId).FileAndForget();
+            IsUiVisible = false;
+            RestoreUiAsync(buildingId).FileAndForget();
         }
 
         RefreshView();
     }
 
     [RelayCommand]
-    private void ShowPanels()
+    private void ShowUi()
     {
-        PanelsVisible = true;
+        IsUiVisible = true;
+    }
+
+    [RelayCommand]
+    private void ToggleUi()
+    {
+        IsUiVisible = !IsUiVisible;
     }
 
     private async Task PreloadAssetsAsync()
@@ -136,13 +143,13 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
         assetLeases.Add(await Game.AssetPreloader.PreloadAsync(Graph.GetPreloadItems()));
     }
 
-    private async Task RestorePanelsAsync(WorldPlayerBuildingDefinitionId buildingId)
+    private async Task RestoreUiAsync(WorldPlayerBuildingDefinitionId buildingId)
     {
-        await Task.Delay(RestorePanelsDelay);
+        await Task.Delay(RestoreUiDelay);
 
         if (constructedBuildingId == buildingId)
         {
-            PanelsVisible = true;
+            IsUiVisible = true;
         }
     }
 
@@ -167,7 +174,13 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
             info);
 
         Graph = graphBuilder.Build();
-        CapitalScene = CapitalSceneViewModel.Create(player.Race, player.Buildings.Acquired, constructedBuildingId);
+        CapitalScene = CapitalSceneViewModel.Create(
+            Game.AssetMetadata,
+            player.Race,
+            player.Buildings.Acquired,
+            constructedBuildingId,
+            GameModel.Definitions,
+            GameModel.Texts);
 
         ApplySelection();
     }
@@ -179,7 +192,7 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
         foreach (BuildingNodeViewModel node in Graph.Nodes)
         {
             node.IsSelected = ReferenceEquals(node, selected);
-            node.IsSelectionLocked = selected is not null && selected.LockedIds.Contains(node.BuildingId);
+            node.IsSelectionLocked = selected is not null && node.BuildingId is not null && selected.LockedIds.Contains(node.BuildingId.Value);
         }
 
         SelectedBuilding = selected;
@@ -190,7 +203,7 @@ internal sealed partial class BuildingTabViewModel : ManagementTabViewModel
     {
         foreach (BuildingNodeViewModel node in Graph.Nodes)
         {
-            if (node.BuildingId == buildingId)
+            if (node.BuildingId is not null && node.BuildingId == buildingId)
             {
                 return node;
             }

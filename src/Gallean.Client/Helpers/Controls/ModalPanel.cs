@@ -6,34 +6,22 @@ using Avalonia.VisualTree;
 
 namespace Gallean.Client;
 
-internal sealed class ModalPanel : ContentControl
+internal sealed partial class ModalPanel : ContentControl
 {
-    public static readonly StyledProperty<string?> TitleProperty =
-        AvaloniaProperty.Register<ModalPanel, string?>(nameof(Title));
+    [GeneratedStyledProperty]
+    public partial TextSpans? Title { get; set; }
 
-    public static readonly StyledProperty<object?> FooterProperty =
-        AvaloniaProperty.Register<ModalPanel, object?>(nameof(Footer));
+    [GeneratedStyledProperty]
+    public partial string? Subtitle { get; set; }
 
-    public static readonly StyledProperty<IInputElement?> InitialFocusProperty =
-        AvaloniaProperty.Register<ModalPanel, IInputElement?>(nameof(InitialFocus));
+    [GeneratedStyledProperty]
+    public partial IconMoniker? SubtitleIcon { get; set; }
 
-    public string? Title
-    {
-        get => GetValue(TitleProperty);
-        set => SetValue(TitleProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial object? Footer { get; set; }
 
-    public object? Footer
-    {
-        get => GetValue(FooterProperty);
-        set => SetValue(FooterProperty, value);
-    }
-
-    public IInputElement? InitialFocus
-    {
-        get => GetValue(InitialFocusProperty);
-        set => SetValue(InitialFocusProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial IInputElement? InitialFocus { get; set; }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

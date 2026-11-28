@@ -57,7 +57,7 @@ internal sealed partial class ManagementScreenViewModel : AbstractGameScreenView
             {
                 tabs.Add(new BuildingTabViewModel(gameModel, gameViewModel, screen));
                 tabs.Add(new SpellbookTabViewModel(gameModel, gameViewModel, screen));
-                tabs.Add(new DiplomacyTabViewModel(gameModel, gameViewModel));
+                tabs.Add(new DiplomacyTabViewModel(gameModel, gameViewModel, screen));
             }
 
             return tabs;
@@ -112,11 +112,17 @@ internal sealed partial class ManagementScreenViewModel : AbstractGameScreenView
             WorldState world = gameModel.Snapshot.WorldState;
             WorldStack stack = world.Stacks[stackId];
             WorldPlan plan = WorldPlan.For(world);
-            WorldSite? site = plan.GetSiteAt(stack.Position);
+            WorldSite? site = plan.GetSiteEntranceAt(stack.Position);
 
             if (site is not null)
             {
-                tabs.Add(site.Accept(new CreateSiteTabVisitor(gameModel, gameViewModel, screen), stackId));
+                tabs.Add(site switch
+                {
+                    WorldMerchantSite => new MerchantTabViewModel(gameModel, gameViewModel, screen, site.Id, stackId),
+                    WorldMageSite => new MageTabViewModel(gameModel, gameViewModel, screen, site.Id, stackId),
+                    WorldMercenarySite => new MercenaryTabViewModel(gameModel, gameViewModel, screen, site.Id, stackId),
+                    WorldTrainerSite => new TrainerTabViewModel(gameModel, gameViewModel, screen, stackId)
+                });
             }
 
             tabs.Add(new MapStackTabViewModel(gameModel, gameViewModel, screen, stackId));
@@ -241,6 +247,13 @@ internal sealed partial class ManagementScreenViewModel : AbstractGameScreenView
         SelectedTab = tab;
         tab.IsSelected = true;
         PlayerResources = new ResourceSetViewModel(WorldState.Players[ViewPlayerId].Resources, tab.ResourceProjection);
+
+        bool isExchanging = tab is ExchangeTabViewModel;
+
+        foreach (ExchangeTabViewModel exchange in Tabs.OfType<ExchangeTabViewModel>())
+        {
+            exchange.IsHighlighted = isExchanging && !exchange.IsSelected;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanSelectPreviousTab))]

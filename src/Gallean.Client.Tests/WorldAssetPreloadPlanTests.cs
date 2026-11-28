@@ -65,15 +65,16 @@ public sealed class WorldAssetPreloadPlanTests
             Highlights: new WorldRenderState.HighlightOverlay([]),
             SelectedPath: null,
             Animation: null,
+            TerrainExpansion: null,
             ObjectiveMarkers: [], AmbientSounds: [],
             Clouds: []);
 
         CapitalSceneViewModel capitalScene = new(
             capitalBackground,
             [
-                new CapitalSceneLayerViewModel(capitalBackground, AnimationKey: null, IsConstructed: false),
-                new CapitalSceneLayerViewModel(SpriteKey: null, capitalOverlay, IsConstructed: false),
-                new CapitalSceneLayerViewModel(SpriteKey: null, capitalBuilding, IsConstructed: false)
+                new CapitalSceneLayerViewModel(capitalBackground, AnimationKey: null, Building: null, IsConstructed: false),
+                new CapitalSceneLayerViewModel(SpriteKey: null, capitalOverlay, Building: null, IsConstructed: false),
+                new CapitalSceneLayerViewModel(SpriteKey: null, capitalBuilding, Building: null, IsConstructed: false)
             ]);
 
         AssetPreloadPlan plan = WorldAssetPreloadPlan.BuildWorld(state, capitalScene);

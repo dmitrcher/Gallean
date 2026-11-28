@@ -32,7 +32,7 @@ public sealed record WorldRemoveRodCommand(
 
         if (plan.GetFortificationAt(stack.Position) is WorldCity or WorldCapital)
         {
-            return WorldCommandResult.Fail(WorldCommandError.RodInvalidLocation);
+            return WorldCommandResult.Fail(WorldCommandError.RodLeaderInCity);
         }
 
         if (!state.Map.IsValidPosition(TargetPosition))
@@ -48,6 +48,16 @@ public sealed record WorldRemoveRodCommand(
         if (plan.GetRodAt(TargetPosition) is not { } rod)
         {
             return WorldCommandResult.Fail(WorldCommandError.RodNotFound);
+        }
+
+        if (rod.OwnerId != currentPlayer)
+        {
+            WorldRelation relation = DiplomacyCalculator.GetRelation(state, currentPlayer, rod.OwnerId);
+
+            if (relation.Alliance)
+            {
+                return WorldCommandResult.Fail(WorldCommandError.RodAllied);
+            }
         }
 
         return WorldCommandResult.Success(

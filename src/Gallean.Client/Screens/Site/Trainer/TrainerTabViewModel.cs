@@ -8,7 +8,6 @@ namespace Gallean.Client;
 internal sealed partial class TrainerTabViewModel
     : ManagementTabViewModel, IUnitGridSelectionProvider, IDragDropProvider, IDragDropHost
 {
-    private readonly ManagementScreenViewModel screen;
     private readonly WorldStackId stackId;
     private readonly UnitGridSelectionViewModel unitSelection;
     private WorldStack? currentStack;
@@ -20,7 +19,7 @@ internal sealed partial class TrainerTabViewModel
         WorldStackId stackId)
         : base(gameModel, gameViewModel)
     {
-        this.screen = screen;
+        Screen = screen;
         this.stackId = stackId;
 
         unitSelection = new UnitGridSelectionViewModel(gameModel, this);
@@ -32,6 +31,7 @@ internal sealed partial class TrainerTabViewModel
         RegisterSnapshotGatedCommands(TrainCommand);
     }
 
+    public ManagementScreenViewModel Screen { get; }
     public override string TabHeader => Tr("Trainer");
     public override AssetSpriteKey.SiteImage SiteImageKey { get; } = new(AssetAnimationKey.SiteType.Trainer);
 
@@ -144,9 +144,9 @@ internal sealed partial class TrainerTabViewModel
 
         if (!WorldState.Stacks.TryGetValue(stackId, out WorldStack? stack) ||
             stack.OwnerId != ViewPlayerId ||
-            plan.GetSiteAt(stack.Position) is not WorldTrainerSite site)
+            plan.GetSiteEntranceAt(stack.Position) is not WorldTrainerSite site)
         {
-            screen.Close();
+            Screen.Close();
 
             return;
         }
@@ -157,10 +157,25 @@ internal sealed partial class TrainerTabViewModel
 
         SiteTitle = GameModel.Texts.GetScenarioText(site.TitleTextId);
         SiteGreeting = GameModel.Texts.GetScenarioText(site.GreetingTextId);
-        Stack.Update(stack, showsPurchaseHints: false, BuildUnitHighlight(stack, info));
+        Stack.Update(stack, ResolveStackInfo(), showsPurchaseHints: false, BuildUnitHighlight(stack, info));
 
         UpdateTrainingDetails(stack, info);
         TrainCommand.NotifyCanExecuteChanged();
+    }
+
+    private WorldGetStackInfoCommand.Result ResolveStackInfo()
+    {
+        ICommandResult<WorldCommandError, WorldEvent, WorldGetStackInfoCommand.Result> result =
+            GameModel.World.DryRunCommand(new WorldGetStackInfoCommand(stackId));
+
+        if (result.Failed)
+        {
+            return new WorldGetStackInfoCommand.Result([], OccupiedLeadership: 0, TotalLeadership: 0);
+        }
+        else
+        {
+            return result.Data;
+        }
     }
 
     private WorldGetTrainerInfoCommand.Result ResolveTrainerInfo()

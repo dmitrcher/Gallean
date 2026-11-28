@@ -23,7 +23,7 @@ internal static class RefinePromptMap
         new(new WorldPlayerBuildingDefinitionId("g000bb0120"))
     ];
 
-    public static RefinePrompt? GetPrompt(AssetKey key)
+    public static RefinePrompt? GetPrompt(AssetImageKey key)
     {
         return key switch
         {
@@ -39,6 +39,7 @@ internal static class RefinePromptMap
             AssetAnimationKey.BattleUnitAura aura when BattleUnitAuras.Contains(aura) => new RefinePrompt(new RefinePromptId(aura.CanonicalId), []),
             AssetAnimationKey.BattleUnitAura => null,
             AssetAnimationKey.BattleUnitShadow => null,
+            AssetAnimationKey.BriefingVideo => null,
             AssetAnimationKey.Capital => null,
             AssetAnimationKey.CapitalBackgroundOverlay => null,
             AssetAnimationKey.CapitalBuilding building when CapitalBuildings.Contains(building) => new RefinePrompt(new RefinePromptId(building.CanonicalId), []),
@@ -76,6 +77,7 @@ internal static class RefinePromptMap
             AssetSpriteKey.Bag => null,
             AssetSpriteKey.Tombstone => null,
             AssetSpriteKey.CapitalBackground => null,
+            AssetSpriteKey.CapitalBackgroundV2 => null,
             AssetSpriteKey.MainMenuBackground background => new RefinePrompt(new RefinePromptId(background.CanonicalId), []),
             AssetSpriteKey.MainMenuBackgroundV2 => null,
             AssetSpriteKey.RaceSelectionBackground background => GetRaceSelectionPrompt(background),
@@ -96,8 +98,7 @@ internal static class RefinePromptMap
             AssetSpriteKey.CityShield => null,
             AssetSpriteKey.RuinBanner => null,
             AssetSpriteKey.Rod => null,
-            AssetSpriteKey.Road => null,
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey.Road => null
         };
     }
 

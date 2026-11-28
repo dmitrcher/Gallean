@@ -77,6 +77,42 @@ internal static class Theme
         });
     }
 
+    public static class Keycap
+    {
+        public static Color FaceTopColor { get; } = Color.FromRgb(56, 54, 52);
+        public static Color FaceBottomColor { get; } = Color.FromRgb(44, 43, 41);
+        public static Color HoverFaceTopColor { get; } = Color.FromRgb(78, 73, 64);
+        public static Color HoverFaceBottomColor { get; } = Color.FromRgb(60, 56, 49);
+        public static Color EdgeLightColor { get; } = Color.FromRgb(84, 81, 76);
+        public static Color EdgeColor { get; } = Color.FromRgb(36, 35, 34);
+        public static Color EdgeDarkColor { get; } = Color.FromRgb(24, 23, 23);
+        public static Color TextColor { get; } = Color.FromRgb(188, 177, 157);
+
+        private static Color ShadowColor { get; } = Color.FromArgb(120, 8, 7, 10);
+        private static Color BevelColor { get; } = Color.FromArgb(22, 255, 255, 255);
+
+        public static BoxShadows Shadow { get; } = new(
+            new BoxShadow
+            {
+                OffsetX = 0,
+                OffsetY = 1,
+                Blur = 3,
+                Spread = 0,
+                Color = ShadowColor
+            },
+            [
+                new BoxShadow
+                {
+                    OffsetX = 0,
+                    OffsetY = 1,
+                    Blur = 0,
+                    Spread = 0,
+                    Color = BevelColor,
+                    IsInset = true
+                }
+            ]);
+    }
+
     public static class Loading
     {
         public static Color BackdropColor { get; } = Color.FromArgb(72, 8, 7, 10);
@@ -89,9 +125,6 @@ internal static class Theme
         public static Color PanelColor { get; } = Color.FromArgb(240, 19, 19, 21);
         public static Color InkColor { get; } = Color.FromRgb(226, 214, 192);
         public static Color DisabledInkColor { get; } = Color.FromRgb(83, 81, 78);
-        public static Color HotkeyTextColor { get; } = Color.FromRgb(152, 141, 122);
-        public static Color HotkeyPillColor { get; } = Color.FromRgb(35, 36, 35);
-        public static Color HotkeyPillBorderColor { get; } = Color.FromRgb(55, 53, 53);
         public static Color PlateShadowColor { get; } = Color.FromArgb(180, 8, 7, 10);
 
         public static BoxShadows PlateShadow { get; } = new(new BoxShadow
@@ -222,6 +255,7 @@ internal static class Theme
     public static class ScenarioSelect
     {
         public static Color BackdropColor { get; } = Color.FromRgb(0, 0, 0);
+        public static Color SmokeColor { get; } = Color.FromArgb(160, 200, 196, 206);
     }
 
     public static class HotseatTurn
@@ -241,6 +275,7 @@ internal static class Theme
         public static Color SmokeColor { get; } = Color.FromArgb(160, 200, 196, 206);
         public static Color BackdropColor { get; } = Color.FromArgb(150, 0, 0, 0);
         public static Color BackdropFadeColor { get; } = Color.FromArgb(0, 0, 0, 0);
+        public static Color VideoBorderColor { get; } = Color.FromArgb(210, 8, 7, 6);
         public static Color ObjectiveShadowColor { get; } = Color.FromArgb(150, 255, 176, 88);
     }
 
@@ -262,9 +297,6 @@ internal static class Theme
         public static Color OrnamentColor { get; } = Color.FromRgb(150, 112, 70);
         public static Color PatternColor { get; } = Color.FromRgb(170, 130, 82);
         public static Color PatternDarkColor { get; } = Color.FromRgb(112, 82, 52);
-        public static Color HotkeyFaceColor { get; } = Color.FromRgb(242, 241, 238);
-        public static Color HotkeyHoverFaceColor { get; } = Color.FromRgb(255, 236, 196);
-        public static Color HotkeyTextColor { get; } = Color.FromRgb(31, 30, 29);
         public static Color OrnamentShadowColor { get; } = Color.FromArgb(200, 0, 0, 0);
     }
 
@@ -353,6 +385,11 @@ internal static class Theme
         public static Color HitpointsCriticalColor { get; } = Color.FromRgb(255, 96, 78);
         public static Color HitpointsOutlineColor { get; } = Color.FromArgb(200, 8, 6, 6);
         public static Color HitpointsShadowColor { get; } = Color.FromArgb(140, 0, 0, 0);
+        public static Color HighLevel1Color { get; } = Color.FromRgb(104, 168, 246);
+        public static Color HighLevel2Color { get; } = Color.FromRgb(246, 160, 64);
+        public static Color HighLevel3Color { get; } = Color.FromRgb(244, 84, 72);
+        public static Color HighLevelShadowColor { get; } = Color.FromArgb(230, 0, 0, 0);
+        public static Color HighLevelOutlineColor { get; } = Color.FromArgb(200, 88, 84, 78);
 
         public static BoxShadows Shadow { get; } = new(new BoxShadow
         {
@@ -531,6 +568,42 @@ internal static class Theme
         public static Color PointerLightColor { get; } = Color.FromRgb(255, 230, 190);
     }
 
+    public static class InventorySlot
+    {
+        public static class Equipment
+        {
+            public static Color BorderLightColor { get; } = Color.FromRgb(255, 186, 120);
+            public static Color BorderColor { get; } = Color.FromRgb(232, 120, 40);
+            public static Color BorderDarkColor { get; } = Color.FromRgb(130, 58, 16);
+            public static Color FaceTopColor { get; } = Color.FromArgb(0, 220, 110, 40);
+            public static Color FaceBottomColor { get; } = Color.FromArgb(120, 220, 110, 40);
+            public static Color HoverFaceTopColor { get; } = Color.FromArgb(24, 220, 110, 40);
+            public static Color HoverFaceBottomColor { get; } = Color.FromArgb(170, 220, 110, 40);
+        }
+
+        public static class Valuable
+        {
+            public static Color BorderLightColor { get; } = Color.FromRgb(255, 232, 150);
+            public static Color BorderColor { get; } = Color.FromRgb(222, 182, 70);
+            public static Color BorderDarkColor { get; } = Color.FromRgb(120, 92, 28);
+            public static Color FaceTopColor { get; } = Color.FromArgb(0, 210, 170, 60);
+            public static Color FaceBottomColor { get; } = Color.FromArgb(120, 210, 170, 60);
+            public static Color HoverFaceTopColor { get; } = Color.FromArgb(24, 210, 170, 60);
+            public static Color HoverFaceBottomColor { get; } = Color.FromArgb(170, 210, 170, 60);
+        }
+
+        public static class Special
+        {
+            public static Color BorderLightColor { get; } = Color.FromRgb(154, 187, 165);
+            public static Color BorderColor { get; } = Color.FromRgb(103, 116, 101);
+            public static Color BorderDarkColor { get; } = Color.FromRgb(68, 74, 66);
+            public static Color FaceTopColor { get; } = Color.FromArgb(0, 38, 89, 91);
+            public static Color FaceBottomColor { get; } = Color.FromArgb(160, 38, 89, 91);
+            public static Color HoverFaceTopColor { get; } = Color.FromArgb(24, 38, 89, 91);
+            public static Color HoverFaceBottomColor { get; } = Color.FromArgb(230, 38, 89, 91);
+        }
+    }
+
     public static class Slider
     {
         public static Color TrackTopColor { get; } = Color.FromRgb(12, 9, 7);
@@ -623,8 +696,8 @@ internal static class Theme
             public static Color EnemyReachableColor { get; } = Color.FromRgb(172, 44, 42);
             public static Color AllyTargetColor { get; } = Color.FromRgb(116, 176, 255);
             public static Color AllyReachableColor { get; } = Color.FromRgb(62, 116, 196);
-            public static Color SummonTargetColor { get; } = Color.FromRgb(140, 224, 150);
-            public static Color SummonReachableColor { get; } = Color.FromArgb(128, 140, 224, 150);
+            public static Color SummonTargetColor { get; } = Color.FromArgb(150, 110, 196, 122);
+            public static Color SummonReachableColor { get; } = Color.FromArgb(56, 110, 196, 122);
         }
 
         public static class Highlight
@@ -755,6 +828,7 @@ internal static class Theme
             public static Color SelectedColor { get; } = Color.FromRgb(116, 176, 255);
             public static Color ExhaustedColor { get; } = Color.FromRgb(168, 170, 176);
             public static Color HostileColor { get; } = Color.FromRgb(232, 64, 52);
+            public static Color RiotColor { get; } = Color.FromArgb(128, 255, 150, 40);
         }
 
         public static class Reach
@@ -796,6 +870,12 @@ internal static class Theme
             public static Color SkyColor { get; } = Color.FromRgb(178, 216, 238);
             public static Color FoamColor { get; } = Color.FromRgb(236, 250, 252);
             public static Color SunColor { get; } = Color.FromRgb(176, 238, 252);
+        }
+
+        public static class MountainCloud
+        {
+            public static Color LightColor { get; } = Color.FromRgb(236, 232, 226);
+            public static Color ShadowColor { get; } = Color.FromRgb(112, 122, 144);
         }
 
         public static class Race
@@ -856,6 +936,15 @@ internal static class Theme
         public static Color ViewportColor { get; } = Color.FromRgb(243, 217, 147);
         public static Color MarkerOutlineColor { get; } = Color.FromArgb(230, 12, 10, 8);
         public static Color CapitalInsetColor { get; } = Color.FromRgb(240, 214, 150);
+        public static Color SiteColor { get; } = Color.FromRgb(238, 226, 190);
+        public static Color RuinColor { get; } = Color.FromRgb(204, 188, 160);
+        public static Color LootedRuinColor { get; } = Color.FromRgb(112, 102, 90);
+        public static Color GoldColor { get; } = Color.FromRgb(255, 206, 52);
+        public static Color DeathManaColor { get; } = Color.FromRgb(196, 186, 236);
+        public static Color RuneManaColor { get; } = Color.FromRgb(240, 242, 250);
+        public static Color LifeManaColor { get; } = Color.FromRgb(112, 228, 244);
+        public static Color InfernalManaColor { get; } = Color.FromRgb(255, 76, 28);
+        public static Color GroveManaColor { get; } = Color.FromRgb(96, 210, 64);
         public static Color PortraitHoverOverlayColor { get; } = Color.FromArgb(48, 255, 236, 200);
         public static Color DirectionTextColor { get; } = Color.FromRgb(34, 20, 8);
     }

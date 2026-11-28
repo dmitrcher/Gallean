@@ -1,12 +1,10 @@
-using Gallean.Common;
-
 namespace Gallean.Engine;
 
 internal sealed partial class BattleAiPlanner
 {
     private sealed partial record AttackAction
     {
-        private sealed class Scorer : IBattleAttackTargetVisitor<Scorer.Context, int>, IStaticInstance<Scorer>
+        private static class Scorer
         {
             public sealed record Context(
                 IEngineContext EngineContext,
@@ -24,43 +22,47 @@ internal sealed partial class BattleAiPlanner
             private static readonly UtilityScore.ResponseCurve CountCurve =
                 new UtilityScore.ResponseCurve.Root(Slope: MaxScore, Exponent: 2, XShift: 0, YShift: 0);
 
-            public int Visit(BattleAttackUnitTarget target, Context context)
+            public static int Score(BattleAttackTarget target, Context context)
+            {
+                return target switch
+                {
+                    BattleAttackUnitTarget unitTarget => ScoreUnit(unitTarget, context),
+                    BattleAttackTileTarget tileTarget => UtilityScore.Combine([FreePosition(context, tileTarget.Position)])
+                };
+            }
+
+            private static int ScoreUnit(BattleAttackUnitTarget target, Context context)
             {
                 BattleUnit targetUnit = context.State.GetUnit(target.UnitId);
 
                 return UtilityScore.Combine(GetConsiderations(context, targetUnit));
             }
 
-            public int Visit(BattleAttackTileTarget target, Context context)
-            {
-                return UtilityScore.Combine([FreePosition(target.Position)]);
-            }
-
             private static IEnumerable<UtilityScore.Consideration> GetConsiderations(Context context, BattleUnit target)
             {
                 return context.Attack.Type switch
                 {
-                    UnitAttackType.Damage => [Weakness(context, target), Lethal(context, target), Unwarded(context, target), Undefended(target)],
-                    UnitAttackType.DrainLife => [Weakness(context, target), Lethal(context, target), Unwarded(context, target), Undefended(target)],
-                    UnitAttackType.DrainLifeOverflow => [Weakness(context, target), Lethal(context, target), Unwarded(context, target), Undefended(target)],
-                    UnitAttackType.Poison => [Weakness(context, target), Unwarded(context, target)],
-                    UnitAttackType.Frostbite => [Weakness(context, target), Unwarded(context, target)],
-                    UnitAttackType.Blister => [Weakness(context, target), Unwarded(context, target)],
-                    UnitAttackType.ReduceDamage => [Weakness(context, target), Unwarded(context, target)],
-                    UnitAttackType.ReduceInitiative => [Weakness(context, target), Unwarded(context, target)],
-                    UnitAttackType.ReduceLevel => [Weakness(context, target), Unwarded(context, target)],
-                    UnitAttackType.ReduceArmor => [Weakness(context, target), Unwarded(context, target)],
+                    UnitAttackType.Damage => [Weakness(context, target), Lethal(context, target), Unwarded(context, target), Undefended(target), Permanent(target)],
+                    UnitAttackType.DrainLife => [Weakness(context, target), Lethal(context, target), Unwarded(context, target), Undefended(target), Permanent(target)],
+                    UnitAttackType.DrainLifeOverflow => [Weakness(context, target), Lethal(context, target), Unwarded(context, target), Undefended(target), Permanent(target)],
+                    UnitAttackType.Poison => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
+                    UnitAttackType.Frostbite => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
+                    UnitAttackType.Blister => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
+                    UnitAttackType.ReduceDamage => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
+                    UnitAttackType.ReduceInitiative => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
+                    UnitAttackType.ReduceLevel => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
+                    UnitAttackType.ReduceArmor => [Weakness(context, target), Unwarded(context, target), Permanent(target)],
                     UnitAttackType.Doppelganger => [Power(context, target)],
-                    UnitAttackType.Paralyze => [Power(context, target), Unwarded(context, target), Controllable(target)],
-                    UnitAttackType.Petrify => [Power(context, target), Unwarded(context, target), Controllable(target)],
-                    UnitAttackType.Fear => [Power(context, target), Unwarded(context, target), Controllable(target)],
-                    UnitAttackType.TransformEnemy => [Power(context, target), Unwarded(context, target), Controllable(target), Transformable(target)],
-                    UnitAttackType.GiveAdditionalAttack => [Power(context, target)],
-                    UnitAttackType.Heal => [Wounded(context, target)],
-                    UnitAttackType.Cure => [Afflicted(target)],
+                    UnitAttackType.Paralyze => [Power(context, target), Unwarded(context, target), Controllable(target), Permanent(target)],
+                    UnitAttackType.Petrify => [Power(context, target), Unwarded(context, target), Controllable(target), Permanent(target)],
+                    UnitAttackType.Fear => [Power(context, target), Unwarded(context, target), Controllable(target), Permanent(target)],
+                    UnitAttackType.TransformEnemy => [Power(context, target), Unwarded(context, target), Controllable(target), Transformable(target), Permanent(target)],
+                    UnitAttackType.GiveAdditionalAttack => [Power(context, target), Permanent(target)],
+                    UnitAttackType.Heal => [Wounded(context, target), Permanent(target)],
+                    UnitAttackType.Cure => [Afflicted(target), Permanent(target)],
                     UnitAttackType.Revive => [Fallen(target)],
-                    UnitAttackType.GiveProtection => [Protectable(context, target)],
-                    UnitAttackType.IncreaseDamage => [Boostable(context, target)],
+                    UnitAttackType.GiveProtection => [Protectable(context, target), Permanent(target)],
+                    UnitAttackType.IncreaseDamage => [Boostable(context, target), Permanent(target)],
                     UnitAttackType.TransformSelf => [UtilityScore.Full],
                     UnitAttackType.Summon => [UtilityScore.None]
                 };
@@ -111,6 +113,13 @@ internal sealed partial class BattleAiPlanner
                 bool isUndefended = !target.HasStatusEffect<BattleDefendStatusEffect>();
 
                 return UtilityScore.Flag(isUndefended, MinTargetValue);
+            }
+
+            private static UtilityScore.Consideration Permanent(BattleUnit target)
+            {
+                bool isPermanent = target.SummonerId is null;
+
+                return UtilityScore.Flag(isPermanent, UtilityScore.MinScore);
             }
 
             private static UtilityScore.Consideration Controllable(BattleUnit target)
@@ -185,9 +194,16 @@ internal sealed partial class BattleAiPlanner
                 }
             }
 
-            private static UtilityScore.Consideration FreePosition(GridPosition position)
+            private static UtilityScore.Consideration FreePosition(Context context, GridPosition position)
             {
-                return UtilityScore.Flag(position.IsFrontLine, MinTargetValue);
+                if (context.Attack.Type == UnitAttackType.Summon)
+                {
+                    return UtilityScore.Flag(position.IsFrontLine, MinTargetValue);
+                }
+                else
+                {
+                    return UtilityScore.None;
+                }
             }
         }
 

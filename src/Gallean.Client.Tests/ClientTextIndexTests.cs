@@ -11,13 +11,16 @@ public sealed class ClientTextIndexTests
             .ToList();
 
         Assert.That(settings, Is.EquivalentTo([
+            "Audio",
             "Autosave limit",
             "Autosave interval",
+            "Battle position",
             "Battle speed",
             "Close",
             "Display",
             "Sound effects",
             "Game",
+            "Interface",
             "Interface size",
             "Language",
             "Lock cursor to window",
@@ -26,6 +29,7 @@ public sealed class ClientTextIndexTests
             "Render resolution",
             "Settings",
             "Sound and music",
+            "The side of the battlefield your units stand on.",
             "Windowed mode (F11)"
         ]));
     }

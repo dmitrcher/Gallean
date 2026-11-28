@@ -1,27 +1,19 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using SkiaSharp;
 
 namespace Gallean.Client;
 
-internal sealed class SpriteVisual : Control
+internal sealed partial class SpriteVisual : Control
 {
-    public static readonly StyledProperty<AssetSpriteKey?> SpriteKeyProperty =
-        AvaloniaProperty.Register<SpriteVisual, AssetSpriteKey?>(nameof(SpriteKey));
-
-    public static readonly StyledProperty<Stretch> StretchProperty =
-        AvaloniaProperty.Register<SpriteVisual, Stretch>(nameof(Stretch), Stretch.Uniform);
-
-    public static readonly StyledProperty<StretchDirection> StretchDirectionProperty =
-        AvaloniaProperty.Register<SpriteVisual, StretchDirection>(nameof(StretchDirection), StretchDirection.Both);
-
     private AssetCache<Sprite>.Lease? lease;
     private Sprite? sprite;
 
     static SpriteVisual()
     {
-        AffectsRender<SpriteVisual>(SpriteKeyProperty, StretchProperty, StretchDirectionProperty);
-        AffectsMeasure<SpriteVisual>(SpriteKeyProperty, StretchProperty, StretchDirectionProperty);
+        AffectsRender<SpriteVisual>(SpriteKeyProperty, StretchProperty, StretchDirectionProperty, CanvasSizeProperty);
+        AffectsMeasure<SpriteVisual>(SpriteKeyProperty, StretchProperty, StretchDirectionProperty, CanvasSizeProperty);
     }
 
     public SpriteVisual()
@@ -29,23 +21,17 @@ internal sealed class SpriteVisual : Control
         ClipToBounds = true;
     }
 
-    public AssetSpriteKey? SpriteKey
-    {
-        get => GetValue(SpriteKeyProperty);
-        set => SetValue(SpriteKeyProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial AssetSpriteKey? SpriteKey { get; set; }
 
-    public Stretch Stretch
-    {
-        get => GetValue(StretchProperty);
-        set => SetValue(StretchProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = Stretch.Uniform)]
+    public partial Stretch Stretch { get; set; }
 
-    public StretchDirection StretchDirection
-    {
-        get => GetValue(StretchDirectionProperty);
-        set => SetValue(StretchDirectionProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = StretchDirection.Both)]
+    public partial StretchDirection StretchDirection { get; set; }
+
+    [GeneratedStyledProperty]
+    public partial Size? CanvasSize { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
     {
@@ -77,7 +63,7 @@ internal sealed class SpriteVisual : Control
     {
         lease?.Dispose();
 
-        IAssetProvider? assets = AssetScope.GetOptionalAssets(this);
+        IAssetProvider? assets = AssetScope.GetAssets(this);
 
         if (SpriteKey is not null && assets is not null)
         {
@@ -98,7 +84,7 @@ internal sealed class SpriteVisual : Control
             return default;
         }
 
-        return Stretch.CalculateSize(availableSize, SpriteSize(sprite), StretchDirection);
+        return Stretch.CalculateSize(availableSize, CanvasSize ?? SpriteSize(sprite), StretchDirection);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -108,7 +94,7 @@ internal sealed class SpriteVisual : Control
             return default;
         }
 
-        return Stretch.CalculateSize(finalSize, SpriteSize(sprite));
+        return Stretch.CalculateSize(finalSize, CanvasSize ?? SpriteSize(sprite));
     }
 
     public override void Render(DrawingContext context)
@@ -117,16 +103,58 @@ internal sealed class SpriteVisual : Control
 
         if (sprite is not null && Bounds is { Width: > 0, Height: > 0 })
         {
-            Size sourceSize = SpriteSize(sprite);
-            Rect viewPort = new(Bounds.Size);
-            Vector scale = Stretch.CalculateScaling(Bounds.Size, sourceSize, StretchDirection);
-            Size scaledSize = sourceSize * scale;
-            Rect centered = viewPort.CenterRect(new Rect(scaledSize));
-            Rect destination = centered.Intersect(viewPort);
-            Rect logicalSource = new Rect(sourceSize).CenterRect(new Rect(destination.Size / scale));
-            Rect source = ToPixelSpace(logicalSource, sprite);
+            if (CanvasSize is not null)
+            {
+                Size canvasSize = CanvasSize.Value;
+                Rect viewport = new(Bounds.Size);
+                Vector scale = Stretch.CalculateScaling(Bounds.Size, canvasSize, StretchDirection);
+                Rect canvas = viewport.CenterRect(new Rect(canvasSize * scale));
+                double left = sprite.Metadata.OffsetX;
+                double right = left + sprite.Metadata.Width;
+                double halfPixel = sprite.Metadata.Width / (sprite.Image.Width * 2.0);
 
-            context.Custom(new SpriteRenderOperation(destination, source, sprite));
+                List<(double Left, double Right, SKSamplingOptions Sampling)> spans = [];
+
+                if (left < 0)
+                {
+                    spans.Add((left, -halfPixel, RenderSamplingOptions.Linear));
+                    spans.Add((-halfPixel, 0, RenderSamplingOptions.Nearest));
+                }
+
+                spans.Add((Math.Max(left, 0), Math.Min(right, canvasSize.Width), RenderSamplingOptions.Linear));
+
+                if (right > canvasSize.Width)
+                {
+                    spans.Add((canvasSize.Width, canvasSize.Width + halfPixel, RenderSamplingOptions.Nearest));
+                    spans.Add((canvasSize.Width + halfPixel, right, RenderSamplingOptions.Linear));
+                }
+
+                foreach ((double spanLeft, double spanRight, SKSamplingOptions sampling) in spans)
+                {
+                    Rect destination = new(
+                        canvas.X + (spanLeft * scale.X),
+                        canvas.Y + (sprite.Metadata.OffsetY * scale.Y),
+                        (spanRight - spanLeft) * scale.X,
+                        sprite.Metadata.Height * scale.Y);
+
+                    Rect source = new(spanLeft - sprite.Metadata.OffsetX, 0, spanRight - spanLeft, sprite.Metadata.Height);
+
+                    context.Custom(new SpriteRenderOperation(destination, ToPixelSpace(source, sprite), sprite, sampling));
+                }
+            }
+            else
+            {
+                Size sourceSize = SpriteSize(sprite);
+                Rect viewport = new(Bounds.Size);
+                Vector scale = Stretch.CalculateScaling(Bounds.Size, sourceSize, StretchDirection);
+                Size scaledSize = sourceSize * scale;
+                Rect centered = viewport.CenterRect(new Rect(scaledSize));
+                Rect destination = centered.Intersect(viewport);
+                Rect logicalSource = new Rect(sourceSize).CenterRect(new Rect(destination.Size / scale));
+                Rect source = ToPixelSpace(logicalSource, sprite);
+
+                context.Custom(new SpriteRenderOperation(destination, source, sprite, RenderSamplingOptions.Linear));
+            }
         }
     }
 

@@ -25,7 +25,6 @@ public class DatabaseGenerator : IIncrementalGenerator
         IReadOnlyList<DiagnosticInfo> Diagnostics)
     {
         public bool HasIndexRows => IsIndex && !IsPerScenario;
-        public bool HasIndexPresence => IsIndex && IsPerScenario;
     }
 
     private static readonly DiagnosticDescriptor MultipleKeyPropertiesDescriptor = new(
@@ -199,9 +198,8 @@ public class DatabaseGenerator : IIncrementalGenerator
         string contextName = "DbJsonSerializerContext";
 
         List<EntityMetadata> indexEntities = [.. entities.Where(entity => entity.HasIndexRows)];
-        List<EntityMetadata> presenceEntities = [.. entities.Where(entity => entity.HasIndexPresence)];
         List<EntityMetadata> ownEntities = [.. entities.Where(entity => !entity.HasIndexRows)];
-        bool hasIndex = indexEntities.Count > 0 || presenceEntities.Count > 0;
+        bool hasIndex = indexEntities.Count > 0;
         bool hasPerScenarioFiles = entities.Any(entity => entity.IsPerScenario);
         bool hasKeys = entities.Any(entity => entity.KeyProperty is not null);
         bool hasScenarioAndKey = entities.Any(entity => entity.ScenarioKeyProperty is not null && entity.KeyProperty is not null);
@@ -214,7 +212,6 @@ public class DatabaseGenerator : IIncrementalGenerator
             using (cw.Block($"public interface {indexInterfaceName}"))
             {
                 EmitInterfaceMembers(cw, indexEntities, databaseType, isIndex: true);
-                EmitPresenceInterfaceMembers(cw, presenceEntities, databaseType);
             }
             cw.AppendLine();
 
@@ -227,7 +224,6 @@ public class DatabaseGenerator : IIncrementalGenerator
             using (cw.Block($"public sealed record {indexClassName} : {indexInterfaceName}"))
             {
                 EmitRecordMembers(cw, indexEntities, databaseType, isIndex: true);
-                EmitPresenceRecordMembers(cw, presenceEntities, databaseType);
             }
             cw.AppendLine();
         }
@@ -243,7 +239,6 @@ public class DatabaseGenerator : IIncrementalGenerator
         using (cw.Block($"public sealed record {className} : {interfaceName}"))
         {
             EmitRecordMembers(cw, entities, databaseType, isIndex: false);
-            EmitPresenceRecordMembers(cw, presenceEntities, databaseType);
         }
         cw.AppendLine();
 
@@ -358,26 +353,6 @@ public class DatabaseGenerator : IIncrementalGenerator
                 }
                 cw.AppendLine();
 
-                if (presenceEntities.Count > 0)
-                {
-                    using (cw.Block("private static IReadOnlySet<Db.ScenarioId> GetScenariosWithTable(string directory, string fileName)"))
-                    {
-                        cw.AppendLine("HashSet<Db.ScenarioId> scenarios = [];");
-                        cw.AppendLine();
-
-                        using (cw.Block("foreach (string scenarioDirectory in GetScenarioDirectories(directory))"))
-                        {
-                            using (cw.Block("if (File.Exists(Path.Combine(scenarioDirectory, fileName)))"))
-                            {
-                                cw.AppendLine("scenarios.Add(new Db.ScenarioId(Path.GetFileName(scenarioDirectory)));");
-                            }
-                        }
-                        cw.AppendLine();
-                        cw.AppendLine("return scenarios;");
-                    }
-                    cw.AppendLine();
-                }
-
                 using (cw.Block($"public static {className} Load(string directory)"))
                 {
                     cw.AppendLine("return Load(directory, GetScenarioDirectories(directory));");
@@ -392,15 +367,23 @@ public class DatabaseGenerator : IIncrementalGenerator
 
                 using (cw.Block($"private static {className} Load(string directory, IReadOnlyList<string> scenarioDirectories)"))
                 {
-                    EmitLoadBody(cw, entities, presenceEntities, databaseType, className, isIndex: false);
+                    EmitLoadBody(cw, entities, databaseType);
                 }
             }
             else
             {
                 using (cw.Block($"public static {className} Load(string directory)"))
                 {
-                    EmitLoadBody(cw, entities, presenceEntities, databaseType, className, isIndex: false);
+                    EmitLoadBody(cw, entities, databaseType);
                 }
+            }
+
+            cw.AppendLine();
+            EmitCreateSignature(cw, entities, databaseType, className);
+
+            using (cw.Block())
+            {
+                EmitCreateBody(cw, entities, databaseType, className, isIndex: false, GetRowsParameterName);
             }
 
             if (hasIndex)
@@ -409,7 +392,7 @@ public class DatabaseGenerator : IIncrementalGenerator
 
                 using (cw.Block($"public static {indexClassName} LoadIndex(string directory)"))
                 {
-                    EmitLoadBody(cw, indexEntities, presenceEntities, databaseType, indexClassName, isIndex: true);
+                    EmitCreateBody(cw, indexEntities, databaseType, indexClassName, isIndex: true, GetFileRowsExpression);
                 }
             }
         }
@@ -527,13 +510,97 @@ public class DatabaseGenerator : IIncrementalGenerator
         }
     }
 
-    private static void EmitLoadBody(CodeWriter cw, IReadOnlyList<EntityMetadata> entities, IReadOnlyList<EntityMetadata> presenceEntities, string databaseType, string className, bool isIndex)
+    private static string GetRowsParameterName(EntityMetadata entity)
     {
-        if (databaseType == "Global" && !isIndex)
+        return char.ToLower(entity.ClassName[0]) + entity.ClassName.Substring(1) + "Rows";
+    }
+
+    private static string GetFileRowsExpression(EntityMetadata entity)
+    {
+        string fileName = entity.FileName.Split('/').Last();
+        string deserializeExpression;
+
+        if (entity.IsPerScenario)
         {
-            cw.AppendLine("Db.GlobalVariables globalVariables = DeserializeList<Db.GlobalVariables>(directory, \"GVars.json\", Context.GlobalVariablesListInfo).Single();");
+            deserializeExpression = $"DeserializeScenarioList<{entity.FullyQualifiedName}>(scenarioDirectories, \"{fileName}\", Context.{entity.ClassName}ListInfo)";
+        }
+        else
+        {
+            deserializeExpression = $"DeserializeList<{entity.FullyQualifiedName}>(directory, \"{fileName}\", Context.{entity.ClassName}ListInfo)";
         }
 
+        if (entity.KeyProperty is not null)
+        {
+            return deserializeExpression;
+        }
+        else
+        {
+            return $"{deserializeExpression}.AsReadOnly()";
+        }
+    }
+
+    private static void EmitLoadBody(CodeWriter cw, IReadOnlyList<EntityMetadata> entities, string databaseType)
+    {
+        List<string> arguments = [];
+
+        if (databaseType == "Global")
+        {
+            arguments.Add("DeserializeList<Db.GlobalVariables>(directory, \"GVars.json\", Context.GlobalVariablesListInfo).Single()");
+        }
+
+        foreach (EntityMetadata entity in entities)
+        {
+            if (!IsGlobalVariables(entity, databaseType))
+            {
+                arguments.Add(GetFileRowsExpression(entity));
+            }
+        }
+
+        cw.AppendLine("return Create(");
+
+        for (int i = 0; i < arguments.Count; i++)
+        {
+            string separator = i < arguments.Count - 1 ? "," : ");";
+
+            cw.AppendLine($"    {arguments[i]}{separator}");
+        }
+    }
+
+    private static void EmitCreateSignature(CodeWriter cw, IReadOnlyList<EntityMetadata> entities, string databaseType, string className)
+    {
+        List<string> parameters = [];
+
+        if (databaseType == "Global")
+        {
+            parameters.Add("Db.GlobalVariables globalVariables");
+        }
+
+        foreach (EntityMetadata entity in entities)
+        {
+            if (!IsGlobalVariables(entity, databaseType))
+            {
+                parameters.Add($"IReadOnlyList<{entity.FullyQualifiedName}> {GetRowsParameterName(entity)}");
+            }
+        }
+
+        cw.AppendLine($"public static {className} Create(");
+
+        for (int i = 0; i < parameters.Count; i++)
+        {
+            string separator = i < parameters.Count - 1 ? "," : ")";
+
+            cw.AppendLine($"    {parameters[i]}{separator}");
+        }
+    }
+
+    private static void EmitCreateBody(
+        CodeWriter cw,
+        IReadOnlyList<EntityMetadata> entities,
+        string databaseType,
+        string className,
+        bool isIndex,
+        Func<EntityMetadata, string> getRowsExpression)
+    {
         foreach (EntityMetadata entity in entities)
         {
             if (IsGlobalVariables(entity, databaseType))
@@ -543,33 +610,22 @@ public class DatabaseGenerator : IIncrementalGenerator
 
             string propName = GetPlural(entity.ClassName);
             string varName = char.ToLower(propName[0]) + propName.Substring(1);
-            string fileName = entity.FileName.Split('/').Last();
-            string deserializeExpression;
-
-            if (entity.IsPerScenario)
-            {
-                deserializeExpression = $"DeserializeScenarioList<{entity.FullyQualifiedName}>(scenarioDirectories, \"{fileName}\", Context.{entity.ClassName}ListInfo)";
-            }
-            else
-            {
-                deserializeExpression = $"DeserializeList<{entity.FullyQualifiedName}>(directory, \"{fileName}\", Context.{entity.ClassName}ListInfo)";
-            }
-
+            string sourceExpression = getRowsExpression(entity);
             string rowsExpression;
 
             if (HasSingleKeyIndex(entity))
             {
-                cw.AppendLine($"IReadOnlyDictionary<{entity.KeyType}, {entity.FullyQualifiedName}> {varName} = ByKey({deserializeExpression}, x => x.{entity.KeyProperty});");
+                cw.AppendLine($"IReadOnlyDictionary<{entity.KeyType}, {entity.FullyQualifiedName}> {varName} = ByKey({sourceExpression}, x => x.{entity.KeyProperty});");
                 rowsExpression = $"{varName}.Values";
             }
             else if (entity.KeyProperty is not null)
             {
-                cw.AppendLine($"IReadOnlyList<{entity.FullyQualifiedName}> {varName} = [.. ByKey({deserializeExpression}, x => (x.{entity.ScenarioKeyProperty}, x.{entity.KeyProperty})).Values];");
+                cw.AppendLine($"IReadOnlyList<{entity.FullyQualifiedName}> {varName} = [.. ByKey({sourceExpression}, x => (x.{entity.ScenarioKeyProperty}, x.{entity.KeyProperty})).Values];");
                 rowsExpression = varName;
             }
             else
             {
-                cw.AppendLine($"IReadOnlyList<{entity.FullyQualifiedName}> {varName} = {deserializeExpression}.AsReadOnly();");
+                cw.AppendLine($"IReadOnlyList<{entity.FullyQualifiedName}> {varName} = {sourceExpression};");
                 rowsExpression = varName;
             }
 
@@ -590,25 +646,6 @@ public class DatabaseGenerator : IIncrementalGenerator
             else if (entity.LookupKeyProperty is not null)
             {
                 cw.AppendLine($"ILookup<{entity.LookupKeyType}, {entity.FullyQualifiedName}> {varName}By{entity.LookupKeyProperty} = {rowsExpression}.ToLookup(x => x.{entity.LookupKeyProperty});");
-            }
-        }
-
-        foreach (EntityMetadata entity in presenceEntities)
-        {
-            string propName = GetPresenceName(entity, databaseType);
-            string varName = char.ToLower(propName[0]) + propName.Substring(1);
-
-            if (isIndex)
-            {
-                string fileName = entity.FileName.Split('/').Last();
-
-                cw.AppendLine($"IReadOnlySet<Db.ScenarioId> {varName} = GetScenariosWithTable(directory, \"{fileName}\");");
-            }
-            else
-            {
-                string rowsVarName = char.ToLower(GetPlural(entity.ClassName)[0]) + GetPlural(entity.ClassName).Substring(1);
-
-                cw.AppendLine($"IReadOnlySet<Db.ScenarioId> {varName} = new HashSet<Db.ScenarioId>({rowsVarName}ByScenario.Select(x => x.Key));");
             }
         }
 
@@ -652,44 +689,6 @@ public class DatabaseGenerator : IIncrementalGenerator
                     cw.AppendLine($"{propName}By{entity.LookupKeyProperty} = {varName}By{entity.LookupKeyProperty},");
                 }
             }
-
-            foreach (EntityMetadata entity in presenceEntities)
-            {
-                string propName = GetPresenceName(entity, databaseType);
-                string varName = char.ToLower(propName[0]) + propName.Substring(1);
-
-                cw.AppendLine($"{propName} = {varName},");
-            }
-        }
-    }
-
-    private static void EmitPresenceInterfaceMembers(CodeWriter cw, IReadOnlyList<EntityMetadata> entities, string databaseType)
-    {
-        foreach (EntityMetadata entity in entities)
-        {
-            cw.AppendLine($"IReadOnlySet<Db.ScenarioId> {GetPresenceName(entity, databaseType)} {{ get; }}");
-        }
-    }
-
-    private static void EmitPresenceRecordMembers(CodeWriter cw, IReadOnlyList<EntityMetadata> entities, string databaseType)
-    {
-        foreach (EntityMetadata entity in entities)
-        {
-            cw.AppendLine($"public IReadOnlySet<Db.ScenarioId> {GetPresenceName(entity, databaseType)} {{ get; init; }} = null!;");
-        }
-    }
-
-    private static string GetPresenceName(EntityMetadata entity, string databaseType)
-    {
-        string plural = GetPlural(entity.ClassName);
-
-        if (plural.StartsWith(databaseType, StringComparison.Ordinal))
-        {
-            return $"ScenariosWith{plural.Substring(databaseType.Length)}";
-        }
-        else
-        {
-            return $"ScenariosWith{plural}";
         }
     }
 

@@ -1,5 +1,4 @@
 using Gallean.Common;
-using Gallean.Configuration;
 using Gallean.Engine;
 using Gallean.Tests.Common;
 
@@ -23,6 +22,7 @@ public sealed class RaceSelectScreenViewModelTests
     public void SelectionTest()
     {
         GameScenario scenario = new(
+            CustomScenarioId: null,
             "S217SC0000",
             "Fardale's Web",
             null,
@@ -31,6 +31,8 @@ public sealed class RaceSelectScreenViewModelTests
             48,
             4,
             "Strategy First",
+            IsSkirmish: true,
+            CanImportLeader: true,
             [
                 new ScenarioRace(WorldRace.Elf, new GlobalTextId("X000TG0013")),
                 new ScenarioRace(WorldRace.Human, new GlobalTextId("X000TG0000"))
@@ -58,6 +60,7 @@ public sealed class RaceSelectScreenViewModelTests
     public void PlayerTypeTest()
     {
         GameScenario scenario = new(
+            CustomScenarioId: null,
             "S217SC0000",
             "Fardale's Web",
             null,
@@ -66,6 +69,8 @@ public sealed class RaceSelectScreenViewModelTests
             48,
             4,
             "Strategy First",
+            IsSkirmish: true,
+            CanImportLeader: true,
             [
                 new ScenarioRace(WorldRace.Elf, new GlobalTextId("X000TG0013")),
                 new ScenarioRace(WorldRace.Human, new GlobalTextId("X000TG0000"))
@@ -123,7 +128,7 @@ public sealed class RaceSelectScreenViewModelTests
         Assert.That(scenarioConfiguration.IsLastPlayer, Is.True);
         Assert.That(
             scenarioConfiguration.GameConfiguration,
-            Is.EqualTo(new GameConfiguration("S200SC0000", new ScenarioConfiguration([new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU8009"))], WorldDifficulty.Average, Leader: null))));
+            Is.EqualTo(new GameConfiguration("S200SC0000", new ScenarioConfiguration([new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU8009"), LeaderName: "")], WorldDifficulty.Average, Leader: null), CustomScenarioId: null)));
         Assert.That(scenarioConfiguration.PortraitKey, Is.EqualTo(new AssetSpriteKey.LordFace(WorldRace.Elf, 0, IsLarge: true)));
     }
 
@@ -170,11 +175,11 @@ public sealed class RaceSelectScreenViewModelTests
                 "S200SC0000",
                 new ScenarioConfiguration(
                     [
-                        new ScenarioPlayerConfiguration(WorldRace.Undead, LordCategory.Mage, new WorldObjectVariant(1), new UnitDefinitionId("G000UU0096")),
-                        new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Guildmaster, new WorldObjectVariant(0), new UnitDefinitionId("G000UU8009"))
+                        new ScenarioPlayerConfiguration(WorldRace.Undead, LordCategory.Mage, new WorldObjectVariant(1), new UnitDefinitionId("G000UU0096"), LeaderName: ""),
+                        new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Guildmaster, new WorldObjectVariant(0), new UnitDefinitionId("G000UU8009"), LeaderName: "")
                     ],
                     WorldDifficulty.Hard,
-                    Leader: null))));
+                    Leader: null), CustomScenarioId: null)));
 
         gameViewModel.EscapeCommand.Execute(null);
 

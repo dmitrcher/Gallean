@@ -137,12 +137,12 @@ public sealed class WorldEventQueueTests
         WorldState state,
         WorldPlayerId casterId,
         WorldSpellDefinitionId spellId,
-        WorldPosition position)
+        WorldSpellTarget target)
     {
         return new EngineStep<WorldState, WorldEvent>(
             state,
             state,
-            new WorldSpellCastEvent(casterId, spellId, new WorldSpellTarget(position, Radius: 0), WorldResourceSet.Empty, WorldSpellCastSource.Player));
+            new WorldSpellCastEvent(casterId, spellId, target, WorldResourceSet.Empty, WorldSpellCastSource.Player));
     }
 
     private static WorldScenarioMessage Message(WorldPlayerId triggererId)
@@ -609,14 +609,6 @@ public sealed class WorldEventQueueTests
 
         queue.Stop();
 
-        Entry? exhaustEntry = queue.PlayNext();
-
-        Entry.StackExhaust exhaust = Assert.IsOfType<Entry.StackExhaust>(exhaustEntry);
-
-        Assert.That(exhaust.StackId, Is.EqualTo(stack.Id));
-
-        queue.Stop();
-
         Assert.That(queue.IsIdle, Is.True);
     }
 
@@ -1068,7 +1060,7 @@ public sealed class WorldEventQueueTests
         WorldPosition target = new(2, 0);
         WorldState state = BuildStateWithStack(new WorldUnitId("leader"), stackId, casterId, new WorldPlayerId(2));
         WorldStack summoned = state.Stacks[stackId] with { Id = new WorldStackId("Summoned"), Position = target };
-        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, target);
+        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, new WorldSpellTarget(target, Radius: 0));
         EngineStep<WorldState, WorldEvent> created = StackSummoned(state, summoned);
 
         Subject<EngineStep<WorldState, WorldEvent>> events = new();
@@ -1078,7 +1070,7 @@ public sealed class WorldEventQueueTests
         events.OnNext(created);
 
         Entry? entry = queue.PlayNext();
-        Assert.That(entry, Is.EqualTo(new Entry.SpellCast(created.NewState, casterId, spellId, target, summoned.Id)));
+        Assert.That(entry, Is.EqualTo(new Entry.SpellCast(created.NewState, casterId, spellId, target, Radius: 0, summoned.Id)));
 
         queue.Stop();
 
@@ -1092,7 +1084,7 @@ public sealed class WorldEventQueueTests
         WorldSpellDefinitionId spellId = new("G000SS0002");
         WorldPosition target = new(1, 0);
         WorldState state = BuildState();
-        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, target);
+        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, new WorldSpellTarget(target, Radius: 0));
 
         Subject<EngineStep<WorldState, WorldEvent>> events = new();
         WorldEventQueue queue = new(GameScenarioProvider.Empty, events);
@@ -1100,7 +1092,7 @@ public sealed class WorldEventQueueTests
         events.OnNext(cast);
 
         Entry? entry = queue.PlayNext();
-        Assert.That(entry, Is.EqualTo(new Entry.SpellCast(cast.NewState, casterId, spellId, target, SummonedStackId: null)));
+        Assert.That(entry, Is.EqualTo(new Entry.SpellCast(cast.NewState, casterId, spellId, target, Radius: 0, SummonedStackId: null)));
 
         queue.Stop();
 
@@ -1116,7 +1108,7 @@ public sealed class WorldEventQueueTests
         WorldPosition target = new(2, 0);
         WorldState state = BuildStateWithStack(new WorldUnitId("leader"), stackId, casterId, new WorldPlayerId(2));
         WorldStack summoned = state.Stacks[stackId] with { Id = new WorldStackId("Summoned"), Position = new WorldPosition(1, 1) };
-        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, target);
+        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, new WorldSpellTarget(target, Radius: 0));
         EngineStep<WorldState, WorldEvent> created = StackSummoned(state, summoned);
 
         Subject<EngineStep<WorldState, WorldEvent>> events = new();
@@ -1126,7 +1118,7 @@ public sealed class WorldEventQueueTests
         events.OnNext(created);
 
         Entry? first = queue.PlayNext();
-        Assert.That(first, Is.EqualTo(new Entry.SpellCast(cast.NewState, casterId, spellId, target, SummonedStackId: null)));
+        Assert.That(first, Is.EqualTo(new Entry.SpellCast(cast.NewState, casterId, spellId, target, Radius: 0, SummonedStackId: null)));
 
         queue.Stop();
 
@@ -1135,12 +1127,37 @@ public sealed class WorldEventQueueTests
     }
 
     [Test]
+    public void SummonInTargetAreaTest()
+    {
+        WorldStackId stackId = new("Stack1");
+        WorldPlayerId casterId = new(1);
+        WorldSpellDefinitionId spellId = new("G000SS0008");
+        WorldState state = BuildStateWithStack(new WorldUnitId("leader"), stackId, casterId, new WorldPlayerId(2));
+        WorldStack summoned = state.Stacks[stackId] with { Id = new WorldStackId("Summoned"), Position = new WorldPosition(1, 1) };
+        EngineStep<WorldState, WorldEvent> cast = SpellCast(state, casterId, spellId, new WorldSpellTarget(new WorldPosition(2, 0), Radius: 1));
+        EngineStep<WorldState, WorldEvent> created = StackSummoned(state, summoned);
+
+        Subject<EngineStep<WorldState, WorldEvent>> events = new();
+        WorldEventQueue queue = new(GameScenarioProvider.Empty, events);
+
+        events.OnNext(cast);
+        events.OnNext(created);
+
+        Entry? entry = queue.PlayNext();
+        Assert.That(entry, Is.EqualTo(new Entry.SpellCast(created.NewState, casterId, spellId, new WorldPosition(1, 1), Radius: 1, summoned.Id)));
+
+        queue.Stop();
+
+        Assert.That(queue.IsIdle, Is.True);
+    }
+
+    [Test]
     public void SpellFocusTest()
     {
         WorldPlayerId casterId = new(1);
         WorldPosition target = new(2, 0);
         WorldState state = BuildState();
-        Entry.SpellCast entry = new(state, casterId, new WorldSpellDefinitionId("G000SS0008"), target, SummonedStackId: null);
+        Entry.SpellCast entry = new(state, casterId, new WorldSpellDefinitionId("G000SS0008"), target, Radius: 0, SummonedStackId: null);
 
         Assert.That(entry.GetFocusPosition(casterId), Is.Null);
         Assert.That(entry.GetFocusPosition(new WorldPlayerId(2)), Is.EqualTo(target));
@@ -1249,41 +1266,6 @@ public sealed class WorldEventQueueTests
         queue.Stop();
 
         Assert.That(queue.IsIdle, Is.True);
-    }
-
-    [Test]
-    public void CityRiotEndedTest()
-    {
-        WorldMap map = TestHelpers.SimpleMap(8, 8);
-
-        WorldPlayer owner = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
-        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(
-            new WorldCityDefinitionId(WorldRace.Human, 1),
-            WorldResourceSet.Empty);
-        WorldCity city = TestHelpers.SimpleCity(
-            new WorldFortificationId("City1"),
-            cityDefinition,
-            owner.Id,
-            new WorldPosition(3, 3),
-            UnitGrid<WorldUnit>.Empty);
-
-        (GameSession session, _) = new TestWorldEngineBuilder()
-            .WithMap(map)
-            .WithDefinition(cityDefinition)
-            .WithDefinition(TestHelpers.SimpleLord(owner.LordId, owner.Race, LordCategory.Warrior))
-            .WithPlayer(owner)
-            .WithCity(city)
-            .BuildSession();
-
-        WorldState state = session.World.State;
-        Subject<EngineStep<WorldState, WorldEvent>> events = new();
-        WorldEventQueue queue = new(GameScenarioProvider.Empty, events);
-
-        events.OnNext(new EngineStep<WorldState, WorldEvent>(state, state, new WorldCityRiotEndedEvent(city.Id)));
-
-        Entry entry = Assert.NotNull(queue.PlayNext());
-        Assert.That(entry, Is.EqualTo(new Entry.CityRiotEnd(state, city.Entrance)));
-        Assert.That(entry.GetFocusPosition(owner.Id), Is.Null);
     }
 
     [Test]
@@ -1930,7 +1912,7 @@ public sealed class WorldEventQueueTests
         events.OnNext(new EngineStep<WorldState, WorldEvent>(state, state, cast));
 
         Entry entry = Assert.NotNull(queue.PlayNext());
-        Assert.That(entry, Is.EqualTo(new Entry.GlobalSpellCast(state, spellId, new WorldPosition(4, 4))));
+        Assert.That(entry, Is.EqualTo(new Entry.GlobalSpellCast(state, player.Id, spellId, new WorldPosition(4, 4))));
         Assert.That(entry.GetFocusPosition(player.Id), Is.EqualTo(new WorldPosition(4, 4)));
     }
 

@@ -16,13 +16,14 @@ internal sealed partial class WorldAiPlanner
             private const int UnfavorableTradeScore = MaxScore / 4;
             private const int UnitRecoveryPenalty = MaxScore * 3 / 10;
             private const int ScenarioObjectivePenalty = MaxScore / 2;
-            private const int UnitsLostDivisor = 4;
+            private const int UnitsLostDivisor = 2;
             private const int ProximityDistancePenalty = 3;
             private const int ProximityCloseDistance = 7;
             private const int ProximityCloseMultiplier = 2;
             private const int ProximityLimit = 250;
             private const int SummonAttackRange = 5;
             private const int SummonDistancePenaltyPercent = 16;
+            private const int NeutralDefenderScore = MaxScore / 10;
 
             private static readonly UtilityScore.ResponseCurve ExperienceCurve =
                 new UtilityScore.ResponseCurve.Polynomial(
@@ -77,11 +78,30 @@ internal sealed partial class WorldAiPlanner
                 }
             }
 
+            public static UtilityScore.Consideration PlayableDefender(ActionContext context, BattleInfo battle)
+            {
+                if (battle.DefenderId is not null)
+                {
+                    WorldPlayer defender = context.State.Players[battle.DefenderId.Value];
+
+                    return UtilityScore.Flag(WorldHelpers.IsRacePlayable(defender.Race), NeutralDefenderScore);
+                }
+                else
+                {
+                    return UtilityScore.Of(NeutralDefenderScore);
+                }
+            }
+
             public static UtilityScore.Consideration ScenarioObjective(ActionContext context, WorldAiTarget target)
             {
                 bool isObjective = context.ObjectiveTargets.IsEmpty || context.ObjectiveTargets.Contains(target);
 
                 return UtilityScore.Flag(isObjective, ScenarioObjectivePenalty);
+            }
+
+            public static UtilityScore.Consideration ScenarioBlockedTarget(ActionContext context, WorldAiTarget target)
+            {
+                return UtilityScore.Flag(!context.BlockedTargets.Contains(target));
             }
 
             public static UtilityScore.Consideration Survival(WorldAiEstimator estimator, ActionContext context, BattleInfo battle)
@@ -124,9 +144,7 @@ internal sealed partial class WorldAiPlanner
 
             public static UtilityScore.Consideration TradeUnits(WorldAiEstimator.BattleEstimate estimate)
             {
-                bool isFavorable = estimate.ExperienceLost <= 0 || estimate.UnitsLost * UnitsLostDivisor <= estimate.UnitCountBefore;
-
-                return UtilityScore.Flag(isFavorable, UnfavorableTradeScore);
+                return UtilityScore.Flag(estimate.UnitsLost * UnitsLostDivisor < estimate.UnitCountBefore);
             }
 
             public static UtilityScore.Consideration LeaderRetained(WorldAiEstimator.BattleEstimate estimate)

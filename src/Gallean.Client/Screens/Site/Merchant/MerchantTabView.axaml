@@ -51,25 +51,37 @@
     </DataTemplate>
 
     <DataTemplate x:Key="MerchantSellItemTemplate" x:DataType="local:MerchantSellItemViewModel">
-      <Button Classes="socket inventory-slot" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
-        <local:SpriteVisual SpriteKey="{Binding IconKey}" Stretch="Uniform">
-          <ToolTip.Tip>
-            <StackPanel Spacing="4">
-              <local:OutlinedTextBlock Text="{Binding Name}" Classes="object-name row" />
-              <TextBlock Text="{Binding Description}" />
-              <ContentControl Content="{Binding Value}" />
-            </StackPanel>
-          </ToolTip.Tip>
-        </local:SpriteVisual>
+      <Button Classes="socket inventory-slot"
+              Classes.selected="{Binding IsSelected}"
+              Classes.equipment="{Binding Type, Converter={x:Static local:EnumEqualsConverter.Instance}, ConverterParameter={x:Static local:InventoryItemType.Equipment}}"
+              Classes.valuable="{Binding Type, Converter={x:Static local:EnumEqualsConverter.Instance}, ConverterParameter={x:Static local:InventoryItemType.Valuable}}"
+              Classes.special="{Binding Type, Converter={x:Static local:EnumEqualsConverter.Instance}, ConverterParameter={x:Static local:InventoryItemType.Special}}"
+              Command="{Binding SelectCommand}">
+        <Panel>
+          <local:SpriteVisual SpriteKey="{Binding IconKey}" Stretch="Uniform">
+            <ToolTip.Tip>
+              <StackPanel Spacing="4">
+                <local:OutlinedTextBlock Text="{Binding Name}" Classes="object-name row" />
+                <TextBlock Text="{Binding Description}" />
+                <ContentControl Content="{Binding Value}" />
+              </StackPanel>
+            </ToolTip.Tip>
+          </local:SpriteVisual>
+          <Panel Classes="item-count"
+                 IsVisible="{Binding Count, Converter={x:Static local:GreaterThanConverter.Instance}, ConverterParameter=1}">
+            <local:PlateChrome Classes="socket counter" />
+            <local:OutlinedTextBlock Classes="object-name compact" Text="{Binding Count}" />
+          </Panel>
+        </Panel>
       </Button>
     </DataTemplate>
   </UserControl.Resources>
 
-  <Grid Background="Transparent">
+  <Grid Background="Transparent" local:Backdrop.CloseCommand="{Binding Screen.CloseCommand}">
     <Grid ColumnDefinitions="*,24,*" MaxWidth="960" MaxHeight="720" Margin="18">
 
       <ContentControl Grid.Column="0" Classes="ornament-panel" Classes.highlighted="{Binding BuyZone.IsVisible}">
-        <Grid RowDefinitions="40,*" Margin="6,2">
+        <Grid RowDefinitions="40,*,Auto" Margin="6,2">
           <local:OutlinedTextBlock Grid.Row="0" Text="{local:Text 'Your goods'}" Classes="panel-title" />
           <ScrollViewer Grid.Row="1" Classes="list" VerticalScrollBarVisibility="Auto">
             <ItemsControl Classes="focus-group" ItemsSource="{Binding SellItems}" ItemTemplate="{StaticResource MerchantSellItemTemplate}">
@@ -87,6 +99,22 @@
               </local:Blankslate.Content>
             </ItemsControl>
           </ScrollViewer>
+          <StackPanel Grid.Row="2"
+                      Classes="focus-group pill-group"
+                      Orientation="Horizontal"
+                      HorizontalAlignment="Center"
+                      Margin="0,12,0,8">
+            <Button Classes="pill"
+                    Content="{local:Text 'Sell all'}"
+                    Command="{Binding SellAllCommand}"
+                    local:PlateChrome.TextureSeed="1"
+                    MinWidth="140" />
+            <Button Classes="pill"
+                    Content="{local:Text 'Sell valuables'}"
+                    Command="{Binding SellValuablesCommand}"
+                    local:PlateChrome.TextureSeed="2"
+                    MinWidth="140" />
+          </StackPanel>
         </Grid>
       </ContentControl>
 

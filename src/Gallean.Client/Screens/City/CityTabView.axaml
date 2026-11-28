@@ -4,6 +4,12 @@
              x:Class="Gallean.Client.CityTabView"
              x:DataType="local:CityTabViewModel">
 
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="H" Command="{Binding HealCommand}" />
+    <KeyBinding Gesture="R" Command="{Binding ResurrectCommand}" />
+    <KeyBinding Gesture="C" Command="{Binding Screen.CloseCommand}" />
+  </UserControl.KeyBindings>
+
   <UserControl.Styles>
     <Style Selector="local|PagedItemsControl.inventory">
       <Setter Property="MinWidth" Value="292" />
@@ -87,8 +93,8 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid Background="Transparent">
-    <ContentControl Content="{Binding CapitalScene}" />
+  <Grid Background="Transparent" local:Backdrop.CloseCommand="{Binding Screen.CloseCommand}">
+    <ContentControl Content="{Binding CapitalScene}" IsHitTestVisible="{Binding !IsUiVisible}" />
 
     <Border Background="{StaticResource CapitalSceneFootOverlayGradientBrush}" IsHitTestVisible="False" IsVisible="{Binding IsUiVisible}" />
 
@@ -101,10 +107,10 @@
       </Button>
     </Panel>
 
-    <Border Background="{StaticResource ModalBackdropBrush}" local:Backdrop.CloseCommand="{Binding CancelTargetingCommand}" IsVisible="{Binding TargetedAction, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Border Background="{StaticResource ModalBackdropBrush}" IsVisible="{Binding TargetedAction, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
     <Panel IsVisible="{Binding IsUiVisible}">
-      <Grid ColumnDefinitions="270,*,270" Margin="16,12">
+      <Grid ColumnDefinitions="320,*,320" Margin="16,12">
 
         <ContentControl Grid.Column="0" Classes="ornament-panel" Classes.inactive="{Binding TargetedAction, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Top" IsVisible="{Binding HasStack}">
           <ContentControl Margin="6,2" Content="{Binding Leader}" ClipToBounds="False" />
@@ -174,6 +180,7 @@
                                          ItemsSource="{Binding Items}"
                                          Classes="inventory"
                                          ItemTemplate="{StaticResource InventoryItemTemplate}"
+                                         DoubleTapped="OnInventoryDoubleTapped"
                                          HorizontalAlignment="Center"
                                          VerticalAlignment="Center" />
               </Grid>
@@ -204,7 +211,7 @@
 
         <Grid Grid.Column="2" Classes.inactive="{Binding TargetedAction, Converter={x:Static ObjectConverters.IsNotNull}}" RowDefinitions="Auto,*,Auto">
           <ContentControl Grid.Row="0" Classes="ornament-panel">
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="6,6">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="6,6">
               <local:OutlinedTextBlock Grid.Column="0"
                                        Grid.ColumnSpan="2"
                                        Grid.Row="0"
@@ -229,6 +236,13 @@
                            Foreground="{StaticResource SecondaryTextBrush}"
                            TextWrapping="Wrap" />
               </StackPanel>
+              <local:OrnamentDivider Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Margin="0,10,0,0" Classes="section" />
+              <ItemsControl Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            Grid.Row="3"
+                            Margin="0,6,0,0"
+                            Classes="stat-table"
+                            ItemsSource="{Binding CityStats}" />
             </Grid>
           </ContentControl>
 
@@ -246,19 +260,19 @@
             <Button Classes="pill action" local:PlateChrome.TextureSeed="3" Command="{Binding HealCommand}">
               <Grid ColumnDefinitions="Auto,*">
                 <local:IconVisual Grid.Column="0" Moniker="Heal" Foreground="{Binding $parent[Button].Foreground}" />
-                <TextBlock Grid.Column="1" Text="{local:Text 'Heal'}" />
+                <local:HotkeyLabel Grid.Column="1" Text="{local:Text 'Heal unit'}" Hotkey="H" />
               </Grid>
             </Button>
             <Button Classes="pill action" local:PlateChrome.TextureSeed="4" Command="{Binding ResurrectCommand}">
               <Grid ColumnDefinitions="Auto,*">
                 <local:IconVisual Grid.Column="0" Moniker="Resurrect" Foreground="{Binding $parent[Button].Foreground}" />
-                <TextBlock Grid.Column="1" Text="{local:Text 'Resurrect'}" />
+                <local:HotkeyLabel Grid.Column="1" Text="{local:Text 'Resurrect unit'}" Hotkey="R" />
               </Grid>
             </Button>
-            <Button Classes="pill action" local:PlateChrome.TextureSeed="5" Command="{Binding LockTypeCommand}">
+            <Button Classes="pill action" local:PlateChrome.TextureSeed="5" Command="{Binding DismissCommand}">
               <Grid ColumnDefinitions="Auto,*">
-                <local:IconVisual Grid.Column="0" Moniker="Locked" Foreground="{Binding $parent[Button].Foreground}" />
-                <TextBlock Grid.Column="1" Text="{local:Text 'Lock unit type'}" />
+                <local:IconVisual Grid.Column="0" Moniker="Delete" Foreground="{Binding $parent[Button].Foreground}" />
+                <TextBlock Grid.Column="1" Text="{local:Text 'Dismiss unit'}" />
               </Grid>
             </Button>
 
@@ -281,6 +295,29 @@
       </Grid>
 
       <ItemsControl Classes="drop-zones" ItemsSource="{Binding DropZones}" Margin="0,12,0,0" />
+
+      <Border Classes="hud-prompt"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Top"
+              Margin="0,12,0,0"
+              IsVisible="{Binding TargetingPromptText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right"
+                  Classes="dismiss"
+                  Margin="12,0,0,0"
+                  VerticalAlignment="Center"
+                  Command="{Binding CancelTargetingCommand}"
+                  ToolTip.Tip="{local:Text 'Cancel'}">
+            <local:IconVisual Moniker="Close" />
+          </Button>
+          <local:OutlinedTextBlock Text="{Binding TargetingPromptText}"
+                                   Classes="body"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
     </Panel>
   </Grid>
 

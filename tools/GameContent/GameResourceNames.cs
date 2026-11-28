@@ -9,6 +9,18 @@ internal static class GameResourceNames
         public static readonly IReadOnlyList<string> MenuMusic = ["MENUTRCK.WAV"];
         public static readonly IReadOnlyList<string> BriefingMusic = ["GENBRIEF.WAV"];
 
+        public static readonly IReadOnlyDictionary<ScenarioId, string> ElfBriefingVoices = new Dictionary<ScenarioId, string>
+        {
+            [new ScenarioId("S135SC0000")] = "BRIEFEL1.WAV",
+            [new ScenarioId("S136SC0000")] = "BRIEFEL2.WAV",
+            [new ScenarioId("S137SC0000")] = "BRIEFEL3.WAV",
+            [new ScenarioId("S138SC0000")] = "BRIEFEL4.WAV",
+            [new ScenarioId("S139SC0000")] = "BRIEFEL5.WAV",
+            [new ScenarioId("S140SC0000")] = "BRIEFEL6.WAV",
+            [new ScenarioId("S141SC0000")] = "BRIEFEL7.WAV",
+            [new ScenarioId("S142SC0000")] = "BRIEFEL8.WAV"
+        };
+
         public static readonly IReadOnlyList<string> BattleMusic = ["BATTLE01.WAV", "BATTLE02.WAV", "BATTLE03.WAV", "BATTLE04.WAV"];
 
         public static readonly IReadOnlyList<string> WorldMusic =
@@ -74,11 +86,6 @@ internal static class GameResourceNames
             return [$"{name}.WAV"];
         }
 
-        public static string BriefingVoice(int number)
-        {
-            return $"BRIEFEL{number}.WAV";
-        }
-
         public static string BriefingVideo(string name)
         {
             return $"{name}.BIK";
@@ -116,10 +123,10 @@ internal static class GameResourceNames
         {
             return race switch
             {
-                WorldRace.Human => ["HUMNTRK1.WAV", "HUMNTRK2.WAV", "HUMNTRK3.WAV"],
-                WorldRace.Undead => ["UNDETRK1.WAV", "UNDETRK2.WAV", "UNDETRK3.WAV"],
-                WorldRace.Heretic => ["HERETRK1.WAV", "HERETRK2.WAV", "HERETRK3.WAV"],
-                WorldRace.Dwarf => ["DWRFTRK1.WAV", "DWRFTRK2.WAV", "DWRFTRK3.WAV"],
+                WorldRace.Human => ["HUMNTRK1.WAV", "HUMNTRK2.WAV", "HUMNTRK3.WAV", "HUMNTRK4.WAV", "HUMNTRK5.WAV", "HUMNTRK6.WAV"],
+                WorldRace.Undead => ["UNDETRK1.WAV", "UNDETRK2.WAV", "UNDETRK3.WAV", "UNDETRK4.WAV", "UNDETRK5.WAV", "UNDETRK6.WAV"],
+                WorldRace.Heretic => ["HERETRK1.WAV", "HERETRK2.WAV", "HERETRK3.WAV", "HERETRK4.WAV", "HERETRK5.WAV", "HERETRK6.WAV"],
+                WorldRace.Dwarf => ["DWRFTRK1.WAV", "DWRFTRK2.WAV", "DWRFTRK3.WAV", "DWRFTRK4.WAV", "DWRFTRK5.WAV", "DWRFTRK6.WAV"],
                 WorldRace.Neutral => [],
                 WorldRace.Elf => ["ELFTRK1.WAV", "ELFTRK2.WAV", "ELFTRK3.WAV"]
             };

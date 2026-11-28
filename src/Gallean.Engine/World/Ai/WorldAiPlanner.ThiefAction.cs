@@ -6,11 +6,11 @@ internal sealed partial class WorldAiPlanner
 {
     private sealed partial record ThiefAction(WorldAiContext Context, int Priority) : AbstractStackAction(Context, Priority)
     {
-        private const int MoveTurnLimit = 10;
-
         private sealed record Approach(WorldState State, WorldStack Thief, ThiefTarget Target, WorldPosition Position);
 
         private sealed record Candidate(WorldAiPathfinding.TargetPath TargetPath, WorldThiefAction Action, int Score);
+
+        private const int MoveTurnLimit = 10;
 
         public override WorldAiActionPlan? Visit(WorldStackOrder.Normal order, ActionContext context)
         {
@@ -115,7 +115,7 @@ internal sealed partial class WorldAiPlanner
             }
 
             WorldAiStackMemory stackMemory = context.Memory.GetStackMemory(stack);
-            IEnumerable<WorldAiTarget> targets = Enumerate(state, stack.OwnerId, TargetType.Enemy | TargetType.Ruin | TargetType.Site, area: null);
+            IEnumerable<WorldAiTarget> targets = Enumerate(state, stack, TargetType.Enemy | TargetType.Ruin | TargetType.Site, area: null, Context.Engine.Definitions);
             IReadOnlyList<WorldAiPathfinding.TargetPath> paths = Context.Pathfinding.GetTargetPaths(state, pathMap, targets);
             Candidate? best = FindBestCandidate(context, paths, stackMemory.Target);
 

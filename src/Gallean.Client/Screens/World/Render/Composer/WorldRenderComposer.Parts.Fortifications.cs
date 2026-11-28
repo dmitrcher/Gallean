@@ -42,13 +42,13 @@ internal sealed partial class WorldRenderComposer
                                 shadowKey));
                         }
                     }
-                    else if (fortification is WorldRuin ruin)
+                    else if (fortification is WorldRuin ruin && ruin.LooterId is null)
                     {
                         objects.Add(new RuinBanner(
                             ruin.Entrance,
                             GetDepth(ruin.Entrance, Layer.Banners),
                             ruin.Footprint,
-                            new AssetSpriteKey.RuinBanner(ruin.LooterId is not null)));
+                            new AssetSpriteKey.RuinBanner(IsLooted: false)));
                     }
                 }
             }
@@ -62,8 +62,7 @@ internal sealed partial class WorldRenderComposer
             {
                 WorldCity => Layer.Villages,
                 WorldCapital => Layer.Capitals,
-                WorldRuin => Layer.Ruins,
-                _ => throw new ArgumentOutOfRangeException(nameof(fortification), fortification, null)
+                WorldRuin => Layer.Ruins
             };
         }
 
@@ -75,8 +74,7 @@ internal sealed partial class WorldRenderComposer
             {
                 WorldCity city => new AssetAnimationKey.City(city.DefinitionId.Level),
                 WorldCapital capital => new AssetAnimationKey.Capital(playerRaces[capital.OwnerId], capital.CapturedById is not null),
-                WorldRuin ruin => new AssetAnimationKey.Ruin(ruin.LooterId is not null, ruin.Variant.Value),
-                _ => throw new ArgumentOutOfRangeException(nameof(fortification), fortification, null)
+                WorldRuin ruin => new AssetAnimationKey.Ruin(ruin.LooterId is not null, ruin.Variant.Value)
             };
         }
     }

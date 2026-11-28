@@ -1,19 +1,12 @@
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Rendering;
+using Gallean.Common;
 
 namespace Gallean.Client;
 
-internal sealed class AnimationVisual : AbstractAnimatedVisual
+internal sealed partial class AnimationVisual : AbstractAnimatedVisual, ICustomHitTest
 {
-    public static readonly StyledProperty<AssetAnimationKey?> AnimationKeyProperty =
-        AvaloniaProperty.Register<AnimationVisual, AssetAnimationKey?>(nameof(AnimationKey));
-
-    public static readonly StyledProperty<Stretch> StretchProperty =
-        AvaloniaProperty.Register<AnimationVisual, Stretch>(nameof(Stretch), Stretch.Uniform);
-
-    public static readonly StyledProperty<StretchDirection> StretchDirectionProperty =
-        AvaloniaProperty.Register<AnimationVisual, StretchDirection>(nameof(StretchDirection), StretchDirection.Both);
-
     private Animation? animation;
     private int frameIndex;
     private AssetCache<Animation>.Lease? lease;
@@ -29,23 +22,14 @@ internal sealed class AnimationVisual : AbstractAnimatedVisual
         ClipToBounds = true;
     }
 
-    public AssetAnimationKey? AnimationKey
-    {
-        get => GetValue(AnimationKeyProperty);
-        set => SetValue(AnimationKeyProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial AssetAnimationKey? AnimationKey { get; set; }
 
-    public Stretch Stretch
-    {
-        get => GetValue(StretchProperty);
-        set => SetValue(StretchProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = Stretch.Uniform)]
+    public partial Stretch Stretch { get; set; }
 
-    public StretchDirection StretchDirection
-    {
-        get => GetValue(StretchDirectionProperty);
-        set => SetValue(StretchDirectionProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = StretchDirection.Both)]
+    public partial StretchDirection StretchDirection { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
     {
@@ -77,7 +61,7 @@ internal sealed class AnimationVisual : AbstractAnimatedVisual
     {
         lease?.Dispose();
 
-        IAssetProvider? assets = AssetScope.GetOptionalAssets(this);
+        IAssetProvider? assets = AssetScope.GetAssets(this);
 
         if (AnimationKey is not null && assets is not null)
         {
@@ -130,9 +114,9 @@ internal sealed class AnimationVisual : AbstractAnimatedVisual
         {
             Sprite frame = animation.FrameByIndex(frameIndex, looping: true);
             Size boxSize = AnimationSize(animation);
-            Rect viewPort = new(Bounds.Size);
+            Rect viewport = new(Bounds.Size);
             Vector scale = Stretch.CalculateScaling(Bounds.Size, boxSize, StretchDirection);
-            Rect box = viewPort.CenterRect(new Rect(boxSize * scale));
+            Rect box = viewport.CenterRect(new Rect(boxSize * scale));
 
             Rect frameDestination = new(
                 box.X + ((frame.Metadata.OffsetX - animation.Metadata.OffsetX) * scale.X),
@@ -140,7 +124,7 @@ internal sealed class AnimationVisual : AbstractAnimatedVisual
                 frame.Metadata.Width * scale.X,
                 frame.Metadata.Height * scale.Y);
 
-            Rect destination = frameDestination.Intersect(viewPort);
+            Rect destination = frameDestination.Intersect(viewport);
 
             if (destination is { Width: > 0, Height: > 0 })
             {
@@ -150,9 +134,30 @@ internal sealed class AnimationVisual : AbstractAnimatedVisual
                     destination.Width / scale.X,
                     destination.Height / scale.Y);
 
-                context.Custom(new SpriteRenderOperation(destination, ToPixelSpace(logicalSource, frame), frame));
+                context.Custom(new SpriteRenderOperation(destination, ToPixelSpace(logicalSource, frame), frame, RenderSamplingOptions.Linear));
             }
         }
+    }
+
+    public bool HitTest(Point point)
+    {
+        if (animation?.HitMask is not null && Bounds is { Width: > 0, Height: > 0 })
+        {
+            ImmutableBitmap mask = animation.HitMask;
+            Size boxSize = AnimationSize(animation);
+            Rect viewport = new(Bounds.Size);
+            Vector scale = Stretch.CalculateScaling(Bounds.Size, boxSize, StretchDirection);
+            Rect box = viewport.CenterRect(new Rect(boxSize * scale));
+            int column = (int)Math.Floor((point.X - box.X) / scale.X);
+            int row = (int)Math.Floor((point.Y - box.Y) / scale.Y);
+
+            if (column >= 0 && row >= 0 && column < mask.Width && row < mask.Height)
+            {
+                return mask.Get(column, row);
+            }
+        }
+
+        return false;
     }
 
     private static Size AnimationSize(Animation animation)

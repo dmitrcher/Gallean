@@ -38,7 +38,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.None,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -58,7 +59,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.None,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: true)));
+            IsThief: true,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -83,7 +85,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.Water,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -108,7 +111,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.Forest,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -135,7 +139,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.Water,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -162,7 +167,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.Forest,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -187,7 +193,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.None,
             IsWaterOnly: true,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -209,7 +216,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.None,
             IsWaterOnly: false,
             IsLeaderDead: true,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -238,7 +246,8 @@ public sealed class WorldMovementCalculatorTests
             MoveAbility: UnitMoveAbility.None,
             IsWaterOnly: false,
             IsLeaderDead: false,
-            IsThief: false)));
+            IsThief: false,
+            IsIllusion: false)));
     }
 
     [Test]
@@ -248,7 +257,7 @@ public sealed class WorldMovementCalculatorTests
             ".+^~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: false, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         int[] costs =
         [
@@ -275,7 +284,7 @@ public sealed class WorldMovementCalculatorTests
             ".+^~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Water, IsWaterOnly: false, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Water, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         int[] costs =
         [
@@ -302,7 +311,7 @@ public sealed class WorldMovementCalculatorTests
             ".+^~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Forest, IsWaterOnly: false, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Forest, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         int[] costs =
         [
@@ -323,13 +332,67 @@ public sealed class WorldMovementCalculatorTests
     }
 
     [Test]
+    public void ForestAndWaterBonusCostTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            ".+^~="
+        ]);
+
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Forest | UnitMoveAbility.Water, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
+
+        int[] costs =
+        [
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(0, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(1, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(2, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(3, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(4, 0), profile)
+        ];
+
+        Assert.That(costs, Is.EqualTo([
+            2,
+            2,
+            int.MaxValue,
+            2,
+            1
+        ]));
+    }
+
+    [Test]
+    public void PlainBonusCostTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            ".+^~="
+        ]);
+
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Plain | UnitMoveAbility.Forest, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
+
+        int[] costs =
+        [
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(0, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(1, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(2, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(3, 0), profile),
+            WorldMovementCalculator.GetMovementCost(map, new WorldPosition(4, 0), profile)
+        ];
+
+        Assert.That(costs, Is.EqualTo([
+            2,
+            2,
+            int.MaxValue,
+            6,
+            2
+        ]));
+    }
+
+    [Test]
     public void FlyingCostTest()
     {
         WorldMap map = TestHelpers.BuildMap([
             ".+^~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Flying, IsWaterOnly: false, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Flying, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         int[] costs =
         [
@@ -358,7 +421,7 @@ public sealed class WorldMovementCalculatorTests
             "~~~~"
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: true, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: true, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         int[] costs =
         [
@@ -381,13 +444,29 @@ public sealed class WorldMovementCalculatorTests
             ".+^~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: false, IsLeaderDead: true, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: false, IsLeaderDead: true, IsThief: false, IsIllusion: false);
 
         Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(0, 0), profile), Is.EqualTo(4));
         Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(1, 0), profile), Is.EqualTo(8));
         Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(2, 0), profile), Is.EqualTo(int.MaxValue));
         Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(3, 0), profile), Is.EqualTo(12));
-        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(4, 0), profile), Is.EqualTo(2));
+        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(4, 0), profile), Is.EqualTo(4));
+    }
+
+    [Test]
+    public void DeadLeaderFlyingCostTest()
+    {
+        WorldMap map = TestHelpers.BuildMap([
+            ".+^~="
+        ]);
+
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.Flying, IsWaterOnly: false, IsLeaderDead: true, IsThief: false, IsIllusion: false);
+
+        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(0, 0), profile), Is.EqualTo(4));
+        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(1, 0), profile), Is.EqualTo(8));
+        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(2, 0), profile), Is.EqualTo(int.MaxValue));
+        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(3, 0), profile), Is.EqualTo(12));
+        Assert.That(WorldMovementCalculator.GetMovementCost(map, new WorldPosition(4, 0), profile), Is.EqualTo(4));
     }
 
     [Test]
@@ -397,7 +476,7 @@ public sealed class WorldMovementCalculatorTests
             ".+^~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: false, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: false, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         bool[] passability =
         [
@@ -424,7 +503,7 @@ public sealed class WorldMovementCalculatorTests
             ".+^~~~="
         ]);
 
-        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: true, IsLeaderDead: false, IsThief: false);
+        WorldMovementCalculator.MovementProfile profile = new(MoveAbility: UnitMoveAbility.None, IsWaterOnly: true, IsLeaderDead: false, IsThief: false, IsIllusion: false);
 
         bool[] passability =
         [

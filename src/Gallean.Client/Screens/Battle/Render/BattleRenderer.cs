@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Skia;
 using Gallean.Common;
+using Gallean.Configuration;
 using SkiaSharp;
 using static Gallean.Client.BattleRenderState;
 using static Gallean.Client.BattleUnitState;
@@ -57,6 +58,8 @@ internal sealed partial class BattleRenderer
     private const double TransitionRadiusPower = 1.6;
     private const double TransitionBlur = 0.22;
     private const double TransitionOutPower = 1.5;
+    private const double SideSwitchBlur = 0.06;
+    private const double SideSwitchVignette = 0.6;
     private const double SunTint = 0.5;
     private const double SunExposure = 0.6;
     private const double SunExposurePivot = 1.77;
@@ -72,10 +75,12 @@ internal sealed partial class BattleRenderer
         BattleRenderState state,
         BattleAnimationState? animation,
         BattleWorldTransitionState? transition,
+        BattleSideSwitchState? sideSwitch,
         IAssetProvider assets,
         TimeSpan loopTime,
         TimeSpan sequenceTime,
         TimeSpan transitionTime,
+        TimeSpan sideSwitchTime,
         float renderResolution,
         bool lightOverlay,
         bool hitboxOverlay)
@@ -92,6 +97,22 @@ internal sealed partial class BattleRenderer
                 loopTime,
                 sequenceTime,
                 transitionTime,
+                renderResolution,
+                lightOverlay,
+                hitboxOverlay);
+        }
+        else if (sideSwitch is not null)
+        {
+            RenderSideSwitch(
+                canvas,
+                content,
+                state,
+                animation,
+                sideSwitch,
+                assets,
+                loopTime,
+                sequenceTime,
+                sideSwitchTime,
                 renderResolution,
                 lightOverlay,
                 hitboxOverlay);
@@ -158,6 +179,58 @@ internal sealed partial class BattleRenderer
         }
     }
 
+    private static void RenderSideSwitch(
+        SKCanvas canvas,
+        BattleRenderContent content,
+        BattleRenderState state,
+        BattleAnimationState? animation,
+        BattleSideSwitchState sideSwitch,
+        IAssetProvider assets,
+        TimeSpan loopTime,
+        TimeSpan sequenceTime,
+        TimeSpan sideSwitchTime,
+        float renderResolution,
+        bool lightOverlay,
+        bool hitboxOverlay)
+    {
+        SKRectI bounds = canvas.DeviceClipBounds;
+        double blend = AnimationEasing.Smooth.Ease(sideSwitchTime.ToAnimationProgress(TimeSpan.Zero, sideSwitch.Duration));
+        double intensity = 4 * blend * (1 - blend);
+        float direction = sideSwitch.Position switch
+        {
+            BattlePosition.Left => -1,
+            BattlePosition.Right => 1
+        };
+
+        using ScaledSurface previousSurface = ScaledSurface.Create(canvas, renderResolution, SKMatrix.Identity);
+        using ScaledSurface currentSurface = ScaledSurface.Create(canvas, renderResolution, SKMatrix.Identity);
+
+        RenderScene(previousSurface.Canvas, content, sideSwitch.Previous, null, assets, loopTime, sequenceTime, lightOverlay, hitboxOverlay);
+        RenderScene(currentSurface.Canvas, content, state, animation, assets, loopTime, sequenceTime, lightOverlay, hitboxOverlay);
+
+        using SKShader previous = previousSurface.ToShader();
+        using SKShader current = currentSurface.ToShader();
+        using BattleSideSwitchShaderProgram.Editor editor = content.SideSwitchShaderProgram.Edit();
+
+        editor.SetPrevious(previous);
+        editor.SetCurrent(current);
+        editor.SetCenter(new SKPoint(bounds.MidX, bounds.MidY));
+        editor.SetExtent(new SKPoint(bounds.Width / 2.0f, bounds.Height / 2.0f));
+        editor.SetBlend((float)blend);
+        editor.SetBlur((float)(SideSwitchBlur * intensity));
+        editor.SetVignette((float)(SideSwitchVignette * intensity));
+        editor.SetDirection(direction);
+        editor.SetTime((float)loopTime.TotalSeconds);
+
+        using SKShader shader = editor.Build();
+        using SKPaint paint = new() { Shader = shader };
+
+        canvas.Save();
+        canvas.ResetMatrix();
+        canvas.DrawRect(bounds, paint);
+        canvas.Restore();
+    }
+
     private static double ResolveTransitionBlend(BattleWorldTransitionState transition, TimeSpan transitionTime)
     {
         return transition.Type switch
@@ -210,16 +283,12 @@ internal sealed partial class BattleRenderer
         {
             foreach (Placeholder placeholder in state.Placeholders)
             {
-                DrawGroundMarker(
-                    canvas,
-                    new BattleGridFootprint(placeholder.Tile.Side, placeholder.Tile.Position, IsLarge: false),
-                    placeholder.Marker,
-                    loopTime);
+                DrawGroundMarker(canvas, state.MarkerConfiguration, placeholder.Footprint, placeholder.Marker, loopTime);
             }
 
             foreach (UnitFrame frame in frames)
             {
-                DrawGroundMarker(canvas, frame.Unit.Footprint, frame.Unit.Marker, loopTime);
+                DrawGroundMarker(canvas, state.MarkerConfiguration, frame.Unit.Footprint, frame.Unit.Marker, loopTime);
             }
         }
 
@@ -782,16 +851,20 @@ internal sealed partial class BattleRenderer
         }
     }
 
-    private static void DrawGroundMarker(SKCanvas canvas, BattleGridFootprint footprint, Color? marker, TimeSpan loopTime)
+    private static void DrawGroundMarker(
+        SKCanvas canvas,
+        BattleMarkerConfiguration configuration,
+        BattleGridFootprint footprint,
+        Color? marker,
+        TimeSpan loopTime)
     {
         if (marker is not null)
         {
             SKColor color = marker.Value.ToSKColor();
-            Point foot = BattleRenderLayout.GetFootPoint(footprint);
-            double radius = BattleRenderLayout.GetMarkerRadius(footprint);
+            Rect bounds = BattleRenderLayout.GetMarkerBounds(configuration, footprint);
 
             canvas.Save();
-            canvas.Concat(GetMarkerMatrix(foot, radius, loopTime));
+            canvas.Concat(GetMarkerMatrix(bounds, loopTime));
 
             DrawMarkerOverlay(canvas);
             DrawMarkerPath(canvas, BattleMarkerGeometry.Disc, WithOpacity(color, MarkerDiscOpacity));
@@ -1366,27 +1439,18 @@ internal sealed partial class BattleRenderer
             (float)(ConvertSrgbToLinear(color.B) * power));
     }
 
-    private static SKMatrix GetMarkerMatrix(Point foot, double radius, TimeSpan loopTime)
+    private static SKMatrix GetMarkerMatrix(Rect bounds, TimeSpan loopTime)
     {
-        Matrix transform = BattleRenderLayout.MarkerTransform;
-
-        SKMatrix result = new()
-        {
-            ScaleX = (float)transform.M11,
-            SkewX = (float)transform.M21,
-            SkewY = (float)transform.M12,
-            ScaleY = (float)transform.M22,
-            TransX = (float)foot.X,
-            TransY = (float)foot.Y,
-            Persp2 = 1
-        };
-
+        Point center = bounds.Center;
         float spin = (float)(-loopTime.TotalSeconds * BattleMarkerGeometry.RotationDegreesPerSecond % 360.0);
 
-        result = result.PreConcat(SKMatrix.CreateRotationDegrees(spin));
-        result = result.PreConcat(SKMatrix.CreateScale((float)radius, (float)radius));
+        SKMatrix result = SKMatrix.CreateScaleTranslation(
+            (float)(bounds.Width / 2.0),
+            (float)(bounds.Height / 2.0),
+            (float)center.X,
+            (float)center.Y);
 
-        return result;
+        return result.PreConcat(SKMatrix.CreateRotationDegrees(spin));
     }
 
     private static void DrawMarkerOverlay(SKCanvas canvas)

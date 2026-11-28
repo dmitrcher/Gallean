@@ -436,7 +436,7 @@ public sealed class GameDefinitionProviderTests
     {
         GameDefinitionProvider provider = CreateProvider();
 
-        Assert.Throws<KeyNotFoundException>(() => provider.GetUnit(new UnitDefinitionId("INVALID")));
+        Assert.Throws<GameDefinitionNotFoundException>(() => provider.GetUnit(new UnitDefinitionId("INVALID")));
     }
 
     [Test]
@@ -835,7 +835,7 @@ public sealed class GameDefinitionProviderTests
     {
         GameDefinitionProvider provider = CreateProvider();
 
-        Assert.Throws<KeyNotFoundException>(() => provider.GetUnitModifier(new UnitModifierDefinitionId("INVALID")));
+        Assert.Throws<GameDefinitionNotFoundException>(() => provider.GetUnitModifier(new UnitModifierDefinitionId("INVALID")));
     }
 
     [Test]
@@ -1053,7 +1053,7 @@ public sealed class GameDefinitionProviderTests
     {
         GameDefinitionProvider provider = CreateProvider();
 
-        Assert.Throws<KeyNotFoundException>(() => provider.GetItem(new ItemDefinitionId("INVALID")));
+        Assert.Throws<GameDefinitionNotFoundException>(() => provider.GetItem(new ItemDefinitionId("INVALID")));
     }
 
     [Test]
@@ -1074,6 +1074,7 @@ public sealed class GameDefinitionProviderTests
 
         Assert.That(provider.GetUnit(new UnitDefinitionId("g000uu0096")).MoveAbility, Is.EqualTo(UnitMoveAbility.Flying));
         Assert.That(provider.GetUnit(new UnitDefinitionId("g000uu0019")).MoveAbility, Is.EqualTo(UnitMoveAbility.Flying));
+        Assert.That(provider.GetUnit(new UnitDefinitionId("g000uu8009")).MoveAbility, Is.EqualTo(UnitMoveAbility.Plain | UnitMoveAbility.Forest));
         Assert.That(provider.GetUnit(new UnitDefinitionId("g000uu0044")).MoveAbility, Is.EqualTo(UnitMoveAbility.None));
         Assert.That(provider.GetUnit(new UnitDefinitionId("G000UU0001")).MoveAbility, Is.EqualTo(UnitMoveAbility.None));
     }
@@ -1210,7 +1211,7 @@ public sealed class GameDefinitionProviderTests
     {
         GameDefinitionProvider provider = CreateProvider();
 
-        Assert.Throws<KeyNotFoundException>(() => provider.GetPlayerBuilding(new WorldPlayerBuildingDefinitionId("INVALID")));
+        Assert.Throws<GameDefinitionNotFoundException>(() => provider.GetPlayerBuilding(new WorldPlayerBuildingDefinitionId("INVALID")));
     }
 
     [Test]
@@ -1249,7 +1250,7 @@ public sealed class GameDefinitionProviderTests
     {
         GameDefinitionProvider provider = CreateProvider();
 
-        Assert.Throws<KeyNotFoundException>(() => provider.GetCity(new WorldCityDefinitionId(WorldRace.Human, 99)));
+        Assert.Throws<GameDefinitionNotFoundException>(() => provider.GetCity(new WorldCityDefinitionId(WorldRace.Human, 99)));
     }
 
     [Test]
@@ -1317,7 +1318,7 @@ public sealed class GameDefinitionProviderTests
     {
         GameDefinitionProvider provider = CreateProvider();
 
-        Assert.Throws<KeyNotFoundException>(() => provider.GetRace((WorldRace)99));
+        Assert.Throws<GameDefinitionNotFoundException>(() => provider.GetRace((WorldRace)99));
     }
 
     [Test]

@@ -8,7 +8,6 @@ namespace Gallean.Client;
 internal sealed partial class MercenaryTabViewModel
     : ManagementTabViewModel, IUnitGridSelectionProvider, IDragDropProvider, IDragDropHost
 {
-    private readonly ManagementScreenViewModel screen;
     private readonly WorldSiteId siteId;
     private readonly WorldStackId stackId;
     private readonly UnitGridSelectionViewModel unitSelection;
@@ -17,7 +16,7 @@ internal sealed partial class MercenaryTabViewModel
     public MercenaryTabViewModel(GameModel gameModel, GameViewModel gameViewModel, ManagementScreenViewModel screen, WorldSiteId siteId, WorldStackId stackId)
         : base(gameModel, gameViewModel)
     {
-        this.screen = screen;
+        Screen = screen;
         this.siteId = siteId;
         this.stackId = stackId;
 
@@ -30,6 +29,7 @@ internal sealed partial class MercenaryTabViewModel
         RegisterSnapshotGatedCommands(HireCommand);
     }
 
+    public ManagementScreenViewModel Screen { get; }
     public override string TabHeader => Tr("Mercenaries");
     public override AssetSpriteKey.SiteImage SiteImageKey { get; } = new(AssetAnimationKey.SiteType.Mercenary);
 
@@ -154,15 +154,15 @@ internal sealed partial class MercenaryTabViewModel
     {
         if (WorldState.Sites.GetValueOrDefault(siteId) is not WorldMercenarySite site)
         {
-            screen.Close();
+            Screen.Close();
             return;
         }
 
         if (!WorldState.Stacks.TryGetValue(stackId, out WorldStack? stack) ||
             stack.OwnerId != ViewPlayerId ||
-            stack.Position != site.Entrance)
+            !site.IsEntranceAt(stack.Position))
         {
-            screen.Close();
+            Screen.Close();
             return;
         }
 
@@ -175,7 +175,7 @@ internal sealed partial class MercenaryTabViewModel
 
         SiteTitle = GameModel.Texts.GetScenarioText(site.TitleTextId);
         SiteGreeting = GameModel.Texts.GetScenarioText(site.GreetingTextId);
-        Stack.Update(stack, showsPurchaseHints: true, BuildUnitHighlight(stack));
+        Stack.Update(stack, ResolveStackInfo(), showsPurchaseHints: true, BuildUnitHighlight(stack));
 
         Mercenaries = BuildMercenaries(info);
         Offer = BuildOffer(info);
@@ -248,6 +248,21 @@ internal sealed partial class MercenaryTabViewModel
         return null;
     }
 
+    private WorldGetStackInfoCommand.Result ResolveStackInfo()
+    {
+        ICommandResult<WorldCommandError, WorldEvent, WorldGetStackInfoCommand.Result> result =
+            GameModel.World.DryRunCommand(new WorldGetStackInfoCommand(stackId));
+
+        if (result.Failed)
+        {
+            return new WorldGetStackInfoCommand.Result([], OccupiedLeadership: 0, TotalLeadership: 0);
+        }
+        else
+        {
+            return result.Data;
+        }
+    }
+
     private WorldGetMercenaryInfoCommand.Result ResolveMercenaryInfo()
     {
         ICommandResult<WorldCommandError, WorldEvent, WorldGetMercenaryInfoCommand.Result> result =
@@ -282,8 +297,9 @@ internal sealed partial class MercenaryTabViewModel
     {
         WorldResourceSet resources = WorldState.Players[ViewPlayerId].Resources;
         List<MercenaryItemViewModel> result = [];
+        IEnumerable<WorldGetMercenaryInfoCommand.Mercenary> mercenaries = info.Mercenaries.OrderBy(mercenary => mercenary.Cost, OfferPriceComparer.Descending);
 
-        foreach (WorldGetMercenaryInfoCommand.Mercenary mercenary in info.Mercenaries)
+        foreach (WorldGetMercenaryInfoCommand.Mercenary mercenary in mercenaries)
         {
             UnitDefinition definition = GameModel.Definitions.GetUnit(mercenary.DefinitionId);
 

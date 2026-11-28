@@ -2,13 +2,12 @@ namespace Packer;
 
 internal static class EncodingMap
 {
-    public static EncodingType GetEncoding(AssetKey key)
+    public static EncodingType GetEncoding(AssetImageKey key)
     {
         return key switch
         {
             AssetAnimationKey animation => GetAnimationEncoding(animation),
-            AssetSpriteKey sprite => GetSpriteEncoding(sprite),
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey sprite => GetSpriteEncoding(sprite)
         };
     }
 
@@ -21,6 +20,7 @@ internal static class EncodingMap
             AssetSpriteKey.BattleCorpse => EncodingType.Palette,
             AssetSpriteKey.BuildingIcon => EncodingType.Palette,
             AssetSpriteKey.CapitalBackground => EncodingType.None,
+            AssetSpriteKey.CapitalBackgroundV2 => EncodingType.None,
             AssetSpriteKey.CityShield => EncodingType.Palette,
             AssetSpriteKey.Ground => EncodingType.Palette,
             AssetSpriteKey.GroundBorder => EncodingType.Palette,
@@ -43,8 +43,7 @@ internal static class EncodingMap
             AssetSpriteKey.Tree => EncodingType.Palette,
             AssetSpriteKey.UnitEventPortrait => EncodingType.None,
             AssetSpriteKey.UnitFace => EncodingType.None,
-            AssetSpriteKey.UnitPortrait => EncodingType.None,
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey.UnitPortrait => EncodingType.None
         };
     }
 
@@ -62,6 +61,7 @@ internal static class EncodingMap
             AssetAnimationKey.BattleUnit => EncodingType.Lossy,
             AssetAnimationKey.BattleUnitAura => EncodingType.Lossy,
             AssetAnimationKey.BattleUnitShadow => EncodingType.Palette,
+            AssetAnimationKey.BriefingVideo => EncodingType.Lossy,
             AssetAnimationKey.Capital => EncodingType.Palette,
             AssetAnimationKey.BattleBackgroundOverlay => EncodingType.None,
             AssetAnimationKey.CapitalBackgroundOverlay => EncodingType.None,
@@ -91,8 +91,7 @@ internal static class EncodingMap
             AssetAnimationKey.StackUnitShadow => EncodingType.Palette,
             AssetAnimationKey.Water => EncodingType.Palette,
             AssetAnimationKey.WaterLandmark => EncodingType.Palette,
-            AssetAnimationKey.WorldSpellEffect => EncodingType.Lossy,
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetAnimationKey.WorldSpellEffect => EncodingType.Lossy
         };
     }
 }

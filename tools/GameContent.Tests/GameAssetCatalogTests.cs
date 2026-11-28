@@ -10,14 +10,13 @@ public sealed class GameAssetCatalogTests
         {
             GameAssetDescriptor.Sprite => "sprite",
             GameAssetDescriptor.Animation => "animation",
-            GameAssetDescriptor.Sound => "sound",
-            _ => throw new ArgumentOutOfRangeException(nameof(descriptor), descriptor, null)
+            GameAssetDescriptor.Sound => "sound"
         };
     }
 
     private static IReadOnlyList<string> CountByCategory(IReadOnlyList<GameAssetDescriptor> descriptors)
     {
-        SortedDictionary<string, int> byCategory = new(StringComparer.Ordinal);
+        SortedDictionary<string, int> byCategory = [with(StringComparer.Ordinal)];
 
         foreach (GameAssetDescriptor descriptor in descriptors)
         {
@@ -41,25 +40,33 @@ public sealed class GameAssetCatalogTests
 
     private static bool Roundtrips(GameAssetDescriptor descriptor)
     {
-        string id = descriptor.Key.CanonicalId;
-
-        switch (descriptor)
+        return descriptor switch
         {
-            case GameAssetDescriptor.Sprite:
-                AssetSpriteKey.TryParse(id, null, out AssetSpriteKey? sprite);
+            GameAssetDescriptor.Sprite => SpriteRoundtrips(descriptor.Key),
+            GameAssetDescriptor.Animation => AnimationRoundtrips(descriptor.Key),
+            GameAssetDescriptor.Sound => SoundRoundtrips(descriptor.Key)
+        };
+    }
 
-                return descriptor.Key.Equals(sprite);
-            case GameAssetDescriptor.Animation:
-                AssetAnimationKey.TryParse(id, null, out AssetAnimationKey? animation);
+    private static bool SpriteRoundtrips(AssetKey key)
+    {
+        AssetSpriteKey.TryParse(key.CanonicalId, null, out AssetSpriteKey? sprite);
 
-                return descriptor.Key.Equals(animation);
-            case GameAssetDescriptor.Sound:
-                AssetSoundKey.TryParse(id, null, out AssetSoundKey? sound);
+        return key.Equals(sprite);
+    }
 
-                return descriptor.Key.Equals(sound);
-            default:
-                throw new ArgumentOutOfRangeException(nameof(descriptor), descriptor, null);
-        }
+    private static bool AnimationRoundtrips(AssetKey key)
+    {
+        AssetAnimationKey.TryParse(key.CanonicalId, null, out AssetAnimationKey? animation);
+
+        return key.Equals(animation);
+    }
+
+    private static bool SoundRoundtrips(AssetKey key)
+    {
+        AssetSoundKey.TryParse(key.CanonicalId, null, out AssetSoundKey? sound);
+
+        return key.Equals(sound);
     }
 
     private static IReadOnlyList<string> FindUnparsedKeys(IReadOnlyList<GameAssetDescriptor> descriptors)
@@ -139,7 +146,7 @@ public sealed class GameAssetCatalogTests
             "sound book-open optional 1",
             "sound briefing-music optional 1",
             "sound building-construct optional 1",
-            "sound capital-music optional 18",
+            "sound capital-music optional 36",
             "sound city-enter optional 1",
             "sound city-exit optional 1",
             "sound city-grow optional 1",
@@ -171,6 +178,8 @@ public sealed class GameAssetCatalogTests
             "sprite battle-corpse required 4",
             "sprite capital-background optional 10",
             "sprite capital-background required 5",
+            "sprite capital-background-v2 optional 10",
+            "sprite capital-background-v2 required 5",
             "sprite capital-image required 5",
             "sprite city-image required 5",
             "sprite city-shield required 11",
@@ -268,7 +277,7 @@ public sealed class GameAssetCatalogTests
             "sound briefing-music optional 1",
             "sound briefing-voice optional 2",
             "sound building-construct optional 1",
-            "sound capital-music optional 18",
+            "sound capital-music optional 36",
             "sound city-enter optional 1",
             "sound city-exit optional 1",
             "sound city-grow optional 1",
@@ -303,6 +312,8 @@ public sealed class GameAssetCatalogTests
             "sprite building-icon required 1",
             "sprite capital-background optional 10",
             "sprite capital-background required 5",
+            "sprite capital-background-v2 optional 10",
+            "sprite capital-background-v2 required 5",
             "sprite capital-image required 5",
             "sprite city-image required 5",
             "sprite city-shield required 11",

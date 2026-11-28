@@ -100,7 +100,8 @@ public sealed class WorldScreenViewModelTests
         {
             string selection = item.IsSelected ? "selected" : "-";
             string finished = item.IsFinished ? "finished" : "-";
-            rows.Add($"{item.StackId.Value} | {item.PortraitKey} | {item.LeaderName} | level {item.Level} | {item.MovementPoints} / {item.MaxMovementPoints} | {selection} | {finished}");
+            string fortification = item.IsInFortification ? "fortification" : "-";
+            rows.Add($"{item.StackId.Value} | {item.PortraitKey} | {item.LeaderName} | level {item.Level} | {item.MovementPoints} / {item.MaxMovementPoints} | {selection} | {finished} | {fortification}");
         }
 
         return rows;
@@ -197,6 +198,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(2, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -987,10 +989,13 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(gameViewModel.TopScreen, Is.SameAs(world));
         Assert.That(world.RenderRequest.Animation, Is.EqualTo(new WorldAnimationState.Pause(TimeSpan.FromSeconds(0.25))));
+        Assert.That(world.RenderRequest.IsPlayingEvent, Is.True);
 
         world.CompleteAnimation();
 
         ScenarioEventPopupViewModel popup = Assert.IsOfType<ScenarioEventPopupViewModel>(gameViewModel.TopScreen);
+
+        Assert.That(world.RenderRequest.IsPlayingEvent, Is.True);
 
         Assert.That(
             popup.Messages,
@@ -998,6 +1003,10 @@ public sealed class WorldScreenViewModelTests
             {
                 new(new ScenarioEventPopupMessage([new ScenarioTextSpan("Welcome.", ScenarioTextSpanType.Text)], "name", new AssetSpriteKey.UnitEventPortrait(ScenarioEventPortraitId.Unit(leader.Id)), IsPortraitLeft: false))
             }));
+
+        gameViewModel.CloseScreen(popup);
+
+        Assert.That(world.RenderRequest.IsPlayingEvent, Is.False);
     }
 
     [Test]
@@ -1264,6 +1273,7 @@ public sealed class WorldScreenViewModelTests
             MapObjects: [],
             Stacks: [],
             Animation: null,
+            TerrainExpansion: null,
             Clouds: [],
             FogTiles:
             [
@@ -1390,9 +1400,9 @@ public sealed class WorldScreenViewModelTests
         world.CompleteGameStart();
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Second | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | -",
-            "First | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | -",
-            "Third | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | -"
+            "Second | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | - | -",
+            "First | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | - | -",
+            "Third | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | - | -"
         ]));
 
         world.SelectStackItemCommand.Execute(third.Id);
@@ -1401,9 +1411,9 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(renderState, Is.EqualTo(renderState with { Cursors = [] }));
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Second | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | -",
-            "First | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | -",
-            "Third | unit-event-portrait/leader | name | level 2 | 6 / 6 | selected | -"
+            "Second | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | - | -",
+            "First | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | - | -",
+            "Third | unit-event-portrait/leader | name | level 2 | 6 / 6 | selected | - | -"
         ]));
     }
 
@@ -1699,8 +1709,8 @@ public sealed class WorldScreenViewModelTests
         await gameModel.World.DispatchCommandAsync(new WorldStartGameCommand());
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Beta | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | -",
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Beta | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | - | -",
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
         Assert.That(world.CameraFocus, Is.EqualTo(new WorldPosition(7, 2)));
     }
@@ -1771,8 +1781,8 @@ public sealed class WorldScreenViewModelTests
         await gameModel.World.DispatchCommandAsync(new WorldStartGameCommand());
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Beta | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | -",
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "Beta | unit-event-portrait/leader | name | level 3 | 6 / 6 | - | - | -",
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
         Assert.That(world.CameraFocus, Is.EqualTo(new WorldPosition(2, 7)));
     }
@@ -1888,6 +1898,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(2, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -2022,6 +2033,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(3, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -2492,7 +2504,7 @@ public sealed class WorldScreenViewModelTests
     }
 
     [Test]
-    public async Task HoverPathTest()
+    public async Task PathTest()
     {
         WorldMap map = TestHelpers.SimpleMap(4, 1);
         WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
@@ -2539,6 +2551,7 @@ public sealed class WorldScreenViewModelTests
         }));
 
         world.UpdateHover(new WorldPosition(2, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         renderState = BuildWorldState(world);
 
@@ -2554,6 +2567,7 @@ public sealed class WorldScreenViewModelTests
         Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(0, 0)));
 
         world.UpdateHover(new WorldPosition(3, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         renderState = BuildWorldState(world);
 
@@ -2659,6 +2673,7 @@ public sealed class WorldScreenViewModelTests
         }));
 
         await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
         world.CompleteAnimation();
         world.CompleteAnimation();
         world.CompleteAnimation();
@@ -2736,6 +2751,7 @@ public sealed class WorldScreenViewModelTests
         await world.EndTurnCommand.ExecuteAsync(null);
 
         world.UpdateHover(new WorldPosition(3, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -2805,6 +2821,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(3, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -2866,7 +2883,7 @@ public sealed class WorldScreenViewModelTests
     }
 
     [Test]
-    public async Task HoverPathFollowsSelectionTest()
+    public async Task PathFollowsSelectionTest()
     {
         WorldMap map = TestHelpers.SimpleMap(6, 2);
         WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
@@ -2914,6 +2931,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(3, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -2930,6 +2948,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(5, 1), null, 1);
         world.UpdateHover(new WorldPosition(2, 1), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 1), null, 1);
 
         renderState = BuildWorldState(world);
 
@@ -2993,6 +3012,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(2, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         renderState = BuildWorldState(world);
 
@@ -3015,7 +3035,10 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(renderState, Is.EqualTo(renderState with
         {
-            Cursors = []
+            Cursors =
+            [
+                new WorldRenderState.Cursor(new WorldPosition(2, 0), 1344, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)
+            ]
         }));
 
         world.UpdateHover(new WorldPosition(1, 0), null);
@@ -3025,7 +3048,10 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(renderState, Is.EqualTo(renderState with
         {
-            Cursors = []
+            Cursors =
+            [
+                new WorldRenderState.Cursor(new WorldPosition(2, 0), 1344, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)
+            ]
         }));
     }
 
@@ -3080,6 +3106,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
         world.UpdateHover(new WorldPosition(2, 0), new WorldPosition(1, 0));
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         renderState = BuildWorldState(world);
 
@@ -3379,9 +3406,13 @@ public sealed class WorldScreenViewModelTests
 
         WorldStatusViewModel expectedStatus = new(
             human.Id,
-            1,
+            "Turn 1",
             new AssetSpriteKey.LordFace(WorldRace.Undead, 0, IsLarge: false),
-            new ResourceSetViewModel(new WorldResourceSet(350, 26, 2, 3, 4, 5), new WorldResourceSet(250, 1, 2, 3, 4, 5), ResourceSetProjection.All));
+            new ResourceSetViewModel(new WorldResourceSet(350, 26, 2, 3, 4, 5), new WorldResourceSet(250, 1, 2, 3, 4, 5), ResourceSetProjection.All),
+            new WorldIncomeViewModel(new WorldGetPlayerInfoCommand.Result(
+                TotalIncome: new WorldResourceSet(100, 25, 0, 0, 0, 0),
+                CapitalIncome: new WorldResourceSet(100, 25, 0, 0, 0, 0),
+                ResourceNodesIncome: WorldResourceSet.Empty)));
 
         Assert.That(world.Status, Is.EqualTo(expectedStatus));
     }
@@ -3547,7 +3578,7 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(capturedCity.OwnerId, Is.EqualTo(ai.Id));
         Assert.That(world.CameraFocus, Is.EqualTo(humanCity.Entrance));
-        Assert.That(world.RenderRequest.Animation, Is.EqualTo(new WorldAnimationState.TerrainExpansion(map)));
+        Assert.That(world.RenderRequest.Animation, Is.EqualTo(new WorldAnimationState.Pause(TimeSpan.FromSeconds(0.75))));
 
         world.CompleteAnimation();
 
@@ -3967,6 +3998,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(5, 7), null, 1);
         world.UpdateHover(new WorldPosition(5, 5), null);
+        await world.HandleMapClickAsync(new WorldPosition(5, 5), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -4053,6 +4085,89 @@ public sealed class WorldScreenViewModelTests
     }
 
     [Test]
+    public async Task ClickNearCityEntranceTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(8, 8);
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        UnitDefinition leaderDefinition = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 20, leadership: 3);
+        IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
+            .AddUnit(leaderDefinition)
+            .Build();
+
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(
+            new WorldCityDefinitionId(WorldRace.Human, 1),
+            WorldResourceSet.Empty);
+
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("City"),
+            cityDefinition,
+            player.Id,
+            new WorldPosition(5, 5),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack"),
+            player.Id,
+            new WorldPosition(5, 7),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(TestHelpers.SimpleUnit(new WorldUnitId("leader"), leaderDefinition), GridPosition.FrontBottom)]),
+            movementPoints: 20);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leaderDefinition)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithCity(city)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithStack(stack)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await world.HandleMapClickAsync(new WorldPosition(5, 7), null, 1);
+        world.UpdateHover(new WorldPosition(4, 4), null);
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
+
+        WorldRenderState renderState = BuildWorldState(world);
+
+        Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
+        Assert.That(world.CursorType, Is.EqualTo(AssetAnimationKey.CursorType.EnterCity));
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(5, 5), 5440, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(5, 7),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(4, 6), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(5, 5), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2")
+            ])
+        }));
+
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
+        world.CompleteAnimation();
+        world.CompleteAnimation();
+
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(5, 5)));
+
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
+
+        ManagementScreenViewModel screen = Assert.IsOfType<ManagementScreenViewModel>(gameViewModel.TopScreen);
+
+        Assert.That(gameViewModel.Screens, Is.EqualTo(new AbstractScreenViewModel[] { world, screen }));
+    }
+
+    [Test]
     public async Task ClickOnEnemyCityBodyTest()
     {
         WorldMap map = TestHelpers.SimpleMap(8, 8);
@@ -4109,6 +4224,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(5, 7), null, 1);
         world.UpdateHover(new WorldPosition(3, 3), null);
+        await world.HandleMapClickAsync(new WorldPosition(3, 3), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -4180,6 +4296,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(4, 6), null, 1);
         world.UpdateHover(new WorldPosition(4, 4), null);
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -4188,15 +4305,15 @@ public sealed class WorldScreenViewModelTests
             Cursors = [new WorldRenderState.Cursor(new WorldPosition(4, 4), 4416, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)],
             SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(4, 6),
             [
-                new WorldRenderState.PathStep(new WorldPosition(4, 5), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
-                new WorldRenderState.PathStep(new WorldPosition(4, 4), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "4")
+                new WorldRenderState.PathStep(new WorldPosition(3, 5), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(4, 4), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2")
             ])
         }));
 
         await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
         world.CompleteAnimation();
 
-        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(4, 4)));
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(3, 5)));
     }
 
     [Test]
@@ -4250,6 +4367,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(4, 6), null, 1);
         world.UpdateHover(new WorldPosition(2, 2), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 2), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -4258,15 +4376,15 @@ public sealed class WorldScreenViewModelTests
             Cursors = [new WorldRenderState.Cursor(new WorldPosition(4, 4), 4416, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)],
             SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(4, 6),
             [
-                new WorldRenderState.PathStep(new WorldPosition(4, 5), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
-                new WorldRenderState.PathStep(new WorldPosition(4, 4), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "4")
+                new WorldRenderState.PathStep(new WorldPosition(3, 5), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(4, 4), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2")
             ])
         }));
 
         await world.HandleMapClickAsync(new WorldPosition(2, 2), null, 1);
         world.CompleteAnimation();
 
-        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(4, 4)));
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(3, 5)));
     }
 
     [Test]
@@ -4774,6 +4892,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         world.UpdateHover(new WorldPosition(2, 0), null);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         WorldRenderState renderState = BuildWorldState(world);
 
@@ -4798,7 +4917,7 @@ public sealed class WorldScreenViewModelTests
 
         LootScreenViewModel loot = Assert.IsOfType<LootScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(loot.Title, Is.EqualTo("Treasure"));
+        Assert.That(loot.Title, Is.EqualTo(new TextSpans([new TextSpan("Treasure", TextStyle.None)])));
         Assert.That(loot.Text, Is.EqualTo("You received 3 items."));
         Assert.That(
             loot.Items,
@@ -4943,7 +5062,7 @@ public sealed class WorldScreenViewModelTests
 
         LootScreenViewModel loot = Assert.IsOfType<LootScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(loot.Title, Is.EqualTo("Treasure"));
+        Assert.That(loot.Title, Is.EqualTo(new TextSpans([new TextSpan("Treasure", TextStyle.None)])));
         Assert.That(loot.Text, Is.EqualTo("You received an item."));
         Assert.That(
             loot.Items,
@@ -5163,7 +5282,7 @@ public sealed class WorldScreenViewModelTests
 
         await gameModel.World.DispatchCommandAsync(new WorldStartGameCommand());
 
-        Assert.That(audioPlayer.Actions, Is.EqualTo(["Sound:turn-start", "Sound:city-riot-end"]));
+        Assert.That(audioPlayer.Actions, Is.EqualTo(["Sound:turn-start"]));
     }
 
     [Test]
@@ -5506,12 +5625,12 @@ public sealed class WorldScreenViewModelTests
             Assert.That(info.VisitingStackTitle, Is.EqualTo("name's party"));
             Assert.That(info.VisitingStack.Units, Is.EqualTo(new WorldUnitGroupInfoUnitViewModel[]
             {
-                new(new AssetSpriteKey.UnitFace(leader.Id), "name", 100, 100, IsAlive: true, Row: 2, Column: 1, ColumnSpan: 1, Statuses: [])
+                new(new AssetSpriteKey.UnitFace(leader.Id), "name", 100, 100, IsAlive: true, HighLevelRank: 0, Row: 2, Column: 1, ColumnSpan: 1, Statuses: [])
             }));
             Assert.That(info.VisitingStack.IsFacingLeft, Is.False);
             Assert.That(info.Defenses.Units, Is.EqualTo(new WorldUnitGroupInfoUnitViewModel[]
             {
-                new(new AssetSpriteKey.UnitFace(guard.Id), "name", 50, 50, IsAlive: true, Row: 2, Column: 0, ColumnSpan: 1, Statuses: [])
+                new(new AssetSpriteKey.UnitFace(guard.Id), "name", 50, 50, IsAlive: true, HighLevelRank: 0, Row: 2, Column: 0, ColumnSpan: 1, Statuses: [])
             }));
             Assert.That(info.Defenses.IsFacingLeft, Is.True);
         }
@@ -5654,7 +5773,77 @@ public sealed class WorldScreenViewModelTests
         WorldStack stack = TestHelpers.SimpleStack(
             new WorldStackId("Stack"),
             player.Id,
-            new WorldPosition(6, 4),
+            new WorldPosition(7, 4),
+            TestHelpers.SingleUnitGrid(new WorldUnitId("leader"), leaderDefinition),
+            movementPoints: 20);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leaderDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithSite(site)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithStack(stack)
+            .BuildSession();
+
+        TestAudioPlayer audioPlayer = new();
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAudioPlayer(audioPlayer).Build();
+
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await world.HandleMapClickAsync(stack.Position, null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
+        audioPlayer.Actions.Clear();
+
+        world.CompleteAnimation();
+
+        Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
+
+        world.CompleteAnimation();
+
+        ManagementScreenViewModel siteScreen = Assert.IsOfType<ManagementScreenViewModel>(gameViewModel.TopScreen);
+
+        Assert.That(gameViewModel.Screens, Is.EqualTo(new AbstractScreenViewModel[] { world, siteScreen }));
+        Assert.That(siteScreen.SelectedTab, Is.InstanceOf<MerchantTabViewModel>());
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(5, 3)));
+        Assert.That(audioPlayer.Actions, Is.EqualTo(["Sound:site-enter"]));
+
+        gameViewModel.CloseScreen(siteScreen);
+
+        Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
+        Assert.That(world.EndTurnCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public async Task EnterSiteAdjacentTileTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(8, 8);
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        UnitDefinition leaderDefinition = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 20, leadership: 3);
+
+        WorldMerchantSite site = new(
+            Id: new WorldSiteId("merchant"),
+            Footprint: new WorldFootprint(new WorldPosition(2, 2), 3, 3),
+            Variant: new WorldObjectVariant(0),
+            TitleTextId: new ScenarioTextId("Title"),
+            GreetingTextId: new ScenarioTextId("Greeting"),
+            Items: [],
+            VisitorIds: [],
+            AiPriority: 3);
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack"),
+            player.Id,
+            new WorldPosition(5, 4),
             TestHelpers.SingleUnitGrid(new WorldUnitId("leader"), leaderDefinition),
             movementPoints: 20);
 
@@ -5679,18 +5868,13 @@ public sealed class WorldScreenViewModelTests
         await world.HandleMapClickAsync(stack.Position, null, 1);
         await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
         audioPlayer.Actions.Clear();
-
-        world.CompleteAnimation();
-
-        Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
-
-        world.CompleteAnimation();
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 1);
 
         ManagementScreenViewModel siteScreen = Assert.IsOfType<ManagementScreenViewModel>(gameViewModel.TopScreen);
 
         Assert.That(gameViewModel.Screens, Is.EqualTo(new AbstractScreenViewModel[] { world, siteScreen }));
         Assert.That(siteScreen.SelectedTab, Is.InstanceOf<MerchantTabViewModel>());
-        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(4, 4)));
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(5, 4)));
         Assert.That(audioPlayer.Actions, Is.EqualTo(["Sound:site-enter"]));
 
         gameViewModel.CloseScreen(siteScreen);
@@ -5827,8 +6011,8 @@ public sealed class WorldScreenViewModelTests
         Assert.That(FormatThiefActions(thiefScreen), Is.EqualTo([WorldThiefActionType.StealMerchant]));
         Assert.That(gameModel.Snapshot.WorldState.Stacks[thiefStack.Id], Is.EqualTo(thiefStack with
         {
-            Position = new WorldPosition(5, 4),
-            Direction = WorldStackDirection.NorthWest,
+            Position = new WorldPosition(5, 3),
+            Direction = WorldStackDirection.North,
             MovementPoints = 18
         }));
 
@@ -5894,6 +6078,7 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(world.CursorType, Is.EqualTo(AssetAnimationKey.CursorType.Negotiate));
 
+        await world.HandleMapClickAsync(new WorldPosition(2, 2), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(2, 2), null, 1);
 
         Assert.That(gameViewModel.TopScreen, Is.SameAs(world));
@@ -6022,7 +6207,7 @@ public sealed class WorldScreenViewModelTests
 
         LootScreenViewModel loot = Assert.IsOfType<LootScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(loot.Title, Is.EqualTo("You are victorious!"));
+        Assert.That(loot.Title, Is.EqualTo(new TextSpans([new TextSpan("You are victorious!", TextStyle.None)])));
         Assert.That(loot.Text, Is.EqualTo("You found treasure."));
         Assert.That(loot.Resources, Is.EqualTo(new ResourceSetViewModel(new WorldResourceSet(200, 0, 0, 0, 0, 0), ResourceSetProjection.All)));
         Assert.That(
@@ -6343,8 +6528,10 @@ public sealed class WorldScreenViewModelTests
 
         ThiefActionResultScreenViewModel result = Assert.IsOfType<ThiefActionResultScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(result.Title, Is.EqualTo("Success!"));
+        Assert.That(result.Title, Is.EqualTo(new TextSpans([new TextSpan("Success!", TextStyle.None)])));
         Assert.That(result.Text, Is.EqualTo("Your spy has infiltrated the enemy ranks. Right-click enemy parties and cities to reveal information about them!"));
+        Assert.That(result.ActionName, Is.EqualTo("Spy-name"));
+        Assert.That(result.ActionIcon, Is.EqualTo(IconMoniker.ThiefSpy));
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(result.ImageKey, Is.EqualTo(new AssetSpriteKey.ThiefActionImage(WorldThiefActionType.Spy, IsLarge: true)));
 
@@ -6417,8 +6604,10 @@ public sealed class WorldScreenViewModelTests
 
         ThiefActionResultScreenViewModel result = Assert.IsOfType<ThiefActionResultScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(result.Title, Is.EqualTo("Failure!"));
+        Assert.That(result.Title, Is.EqualTo(new TextSpans([new TextSpan("Failure!", TextStyle.None)])));
         Assert.That(result.Text, Is.EqualTo("Your thief has been captured and executed!"));
+        Assert.That(result.ActionName, Is.EqualTo("PoisonStack-name"));
+        Assert.That(result.ActionIcon, Is.EqualTo(IconMoniker.ThiefPoisonStack));
         Assert.That(result.IsSuccess, Is.False);
         Assert.That(result.ImageKey, Is.EqualTo(new AssetSpriteKey.ThiefActionImage(WorldThiefActionType.PoisonStack, IsLarge: true)));
 
@@ -6481,8 +6670,10 @@ public sealed class WorldScreenViewModelTests
 
         ThiefActionResultScreenViewModel result = Assert.IsOfType<ThiefActionResultScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(result.Title, Is.EqualTo("Thief actions"));
+        Assert.That(result.Title, Is.EqualTo(new TextSpans([new TextSpan("Thief actions", TextStyle.None)])));
         Assert.That(result.Text, Is.EqualTo("Player2 has poisoned your party."));
+        Assert.That(result.ActionName, Is.EqualTo("PoisonStack-name"));
+        Assert.That(result.ActionIcon, Is.EqualTo(IconMoniker.ThiefPoisonStack));
         Assert.That(result.ImageKey, Is.EqualTo(new AssetSpriteKey.ThiefActionImage(WorldThiefActionType.PoisonStack, IsLarge: true)));
 
         gameViewModel.EscapeCommand.Execute(null);
@@ -6501,62 +6692,13 @@ public sealed class WorldScreenViewModelTests
                 TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
                 movementPoints: 20, leadership: 3) with
             {
-                LeaderAbilities = LeaderAbility.Rod | LeaderAbility.WandScrollUse
+                LeaderAbilities = LeaderAbility.Rod
             };
         UnitDefinition soldierDefinition = TestHelpers.SimpleUnitDefinition("soldier", maxHitpoints: 35, initiative: 50, damage: 10);
         IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
             .AddUnit(leaderDefinition)
             .AddUnit(soldierDefinition)
             .Build();
-
-        WorldSpellDefinition healSpell = new(
-            new WorldSpellDefinitionId("heal"),
-            new GlobalTextId("heal-name"),
-            new GlobalTextId("heal-description"),
-            new GlobalTextId("heal-effect"),
-            WorldRace.Human,
-            Level: 1,
-            CastingCost: WorldResourceSet.Empty,
-            PurchaseCost: WorldResourceSet.Empty,
-            AreaRadius: null,
-            new WorldHealSpellEffect(5),
-            AiType: WorldAiSpellType.All);
-        WorldSpellDefinition areaSpell = new(
-            new WorldSpellDefinitionId("area-heal"),
-            new GlobalTextId("area-heal-name"),
-            new GlobalTextId("area-heal-description"),
-            new GlobalTextId("area-heal-effect"),
-            WorldRace.Human,
-            Level: 1,
-            CastingCost: WorldResourceSet.Empty,
-            PurchaseCost: WorldResourceSet.Empty,
-            AreaRadius: 1,
-            new WorldHealSpellEffect(5),
-            AiType: WorldAiSpellType.All);
-
-        ItemDefinition scroll = new(
-            new ItemDefinitionId("scroll"),
-            new GlobalTextId("scroll-name"),
-            new GlobalTextId("scroll-description"),
-            ItemCategory.Scroll,
-            WorldResourceSet.Empty,
-            EquipmentModifierId: null,
-            EquipmentAttackId: null,
-            Effect: new SpellItemEffect(healSpell.Id, WorldResourceSet.Empty),
-            AnimationUnitId: null);
-        ItemDefinition wand = new(
-            new ItemDefinitionId("wand"),
-            new GlobalTextId("wand-name"),
-            new GlobalTextId("wand-description"),
-            ItemCategory.Wand,
-            WorldResourceSet.Empty,
-            EquipmentModifierId: null,
-            EquipmentAttackId: null,
-            Effect: new SpellItemEffect(areaSpell.Id, WorldResourceSet.Empty),
-            AnimationUnitId: null);
-
-        WorldItem scrollItem = new(new WorldItemId("Scroll"), scroll.Id, Charges: null);
-        WorldItem wandItem = new(new WorldItemId("Wand"), wand.Id, Charges: 3);
 
         WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(
             new WorldCityDefinitionId(WorldRace.Human, 1),
@@ -6584,7 +6726,6 @@ public sealed class WorldScreenViewModelTests
                     ]),
                 movementPoints: 20) with
             {
-                Equipment = LeaderEquipment.Empty.With(LeaderEquipmentSlot.Battle1, scrollItem).With(LeaderEquipmentSlot.Battle2, wandItem),
                 PendingLeaderUpgrades = 1
             };
 
@@ -6592,10 +6733,6 @@ public sealed class WorldScreenViewModelTests
             .WithMap(map)
             .WithDefinition(leaderDefinition)
             .WithDefinition(soldierDefinition)
-            .WithDefinition(healSpell)
-            .WithDefinition(areaSpell)
-            .WithDefinition(scroll)
-            .WithDefinition(wand)
             .WithDefinition(cityDefinition)
             .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
             .WithPlayer(player)
@@ -6616,41 +6753,9 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(world.ActionWheel, Is.EqualTo(new WorldActionWheelViewModel(
             new WorldPosition(5, 5),
-            [
-                new WorldActionWheelItemViewModel("Learn a new ability (1)", IconMoniker.LearnAbility, ItemIconKey: null, IsHighlighted: true, new WorldStackAction.LearnAbility(stack.Id)),
-                new WorldActionWheelItemViewModel("Plant rod", IconMoniker.PlantRod, ItemIconKey: null, IsHighlighted: false, new WorldStackAction.CreateRod(stack.Id)),
-                new WorldActionWheelItemViewModel("Destroy rod", IconMoniker.DestroyRod, ItemIconKey: null, IsHighlighted: false, new WorldStackAction.DestroyRod(stack.Id)),
-                new WorldActionWheelItemViewModel("Use scroll-name", Icon: null, new AssetSpriteKey.ItemIcon(new AssetSpriteKey.ItemIconSource.Scroll(WorldRace.Human)), IsHighlighted: false, new WorldStackAction.UseItem(stack.Id, scrollItem.Id)),
-                new WorldActionWheelItemViewModel("Use wand-name (3)", Icon: null, new AssetSpriteKey.ItemIcon(new AssetSpriteKey.ItemIconSource.Item(wand.Id)), IsHighlighted: false, new WorldStackAction.UseItem(stack.Id, wandItem.Id))
-            ])));
+            [new WorldActionWheelItemViewModel("Learn a new ability (1)", IconMoniker.LearnAbility, IsHighlighted: true, new WorldStackAction.LearnAbility(stack.Id))])));
         Assert.That(world.IsActionWheelVisible, Is.True);
         Assert.That(world.InspectStackCommand.CanExecute(null), Is.True);
-
-        await world.ActivateStackActionCommand.ExecuteAsync(new WorldStackAction.UseItem(stack.Id, scrollItem.Id));
-
-        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id], Is.EqualTo(stack with
-        {
-            Equipment = LeaderEquipment.Empty.With(LeaderEquipmentSlot.Battle2, wandItem),
-            Units = TestHelpers.StackUnitGrid(
-                stackDefinitions,
-                [
-                    (leader, GridPosition.FrontBottom),
-                    (soldier with { Hitpoints = 35 }, GridPosition.FrontCenter)
-                ])
-        }));
-        Assert.That(world.Game.Alert.Current, Is.Null);
-        Assert.That(world.ActionWheel, Is.EqualTo(new WorldActionWheelViewModel(
-            new WorldPosition(5, 5),
-            [
-                new WorldActionWheelItemViewModel("Learn a new ability (1)", IconMoniker.LearnAbility, ItemIconKey: null, IsHighlighted: true, new WorldStackAction.LearnAbility(stack.Id)),
-                new WorldActionWheelItemViewModel("Plant rod", IconMoniker.PlantRod, ItemIconKey: null, IsHighlighted: false, new WorldStackAction.CreateRod(stack.Id)),
-                new WorldActionWheelItemViewModel("Destroy rod", IconMoniker.DestroyRod, ItemIconKey: null, IsHighlighted: false, new WorldStackAction.DestroyRod(stack.Id)),
-                new WorldActionWheelItemViewModel("Use wand-name (3)", Icon: null, new AssetSpriteKey.ItemIcon(new AssetSpriteKey.ItemIconSource.Item(wand.Id)), IsHighlighted: false, new WorldStackAction.UseItem(stack.Id, wandItem.Id))
-            ])));
-
-        await world.ActivateStackActionCommand.ExecuteAsync(new WorldStackAction.UseItem(stack.Id, wandItem.Id));
-
-        Assert.That(world.ActionPromptText, Is.EqualTo("Select a target for the item on the map."));
 
         await world.ActivateStackActionCommand.ExecuteAsync(new WorldStackAction.CreateRod(stack.Id));
 
@@ -6683,6 +6788,83 @@ public sealed class WorldScreenViewModelTests
         gameViewModel.CloseScreen(cityScreen);
 
         Assert.That(gameViewModel.TopScreen, Is.SameAs(world));
+    }
+
+    [Test]
+    public async Task ActionWheelRodTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(8, 8);
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        UnitDefinition leaderDefinition = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+                movementPoints: 20, leadership: 3) with
+            {
+                LeaderAbilities = LeaderAbility.Rod
+            };
+        IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
+            .AddUnit(leaderDefinition)
+            .Build();
+
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(
+            new WorldCityDefinitionId(WorldRace.Human, 1),
+            WorldResourceSet.Empty);
+
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("City"),
+            cityDefinition,
+            player.Id,
+            new WorldPosition(5, 5),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldStack outside = TestHelpers.SimpleStack(
+            new WorldStackId("Outside"),
+            player.Id,
+            new WorldPosition(1, 1),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("outside-leader"), leaderDefinition.Id, 100, 0, leaderDefinition.Level, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 20);
+        WorldStack inCity = TestHelpers.SimpleStack(
+            new WorldStackId("InCity"),
+            player.Id,
+            new WorldPosition(5, 5),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("city-leader"), leaderDefinition.Id, 100, 0, leaderDefinition.Level, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 20);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leaderDefinition)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithCity(city)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithStack(outside)
+            .WithStack(inCity)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await world.HandleMapClickAsync(new WorldPosition(1, 1), null, 1);
+
+        Assert.That(world.ActionWheel, Is.EqualTo(new WorldActionWheelViewModel(
+            new WorldPosition(1, 1),
+            [
+                new WorldActionWheelItemViewModel("Plant rod", IconMoniker.PlantRod, IsHighlighted: false, new WorldStackAction.CreateRod(outside.Id)),
+                new WorldActionWheelItemViewModel("Destroy rod", IconMoniker.DestroyRod, IsHighlighted: false, new WorldStackAction.DestroyRod(outside.Id))
+            ])));
+
+        await world.HandleMapClickAsync(new WorldPosition(5, 5), null, 1);
+
+        Assert.That(world.ActionWheel, Is.Null);
     }
 
     [Test]
@@ -6772,8 +6954,8 @@ public sealed class WorldScreenViewModelTests
         world.CompleteGameStart();
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Exhausted | unit-event-portrait/leader | name | level 1 | 0 / 2 | - | -",
-            "Ready | unit-event-portrait/leader | name | level 1 | 2 / 2 | - | -"
+            "Exhausted | unit-event-portrait/leader | name | level 1 | 0 / 2 | - | - | -",
+            "Ready | unit-event-portrait/leader | name | level 1 | 2 / 2 | - | - | -"
         ]));
         Assert.That(world.IsViewPlayerTurn, Is.True);
         Assert.That(world.IsEndTurnHighlighted, Is.False);
@@ -6788,13 +6970,13 @@ public sealed class WorldScreenViewModelTests
         await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Exhausted | unit-event-portrait/leader | name | level 1 | 0 / 2 | - | -",
-            "Ready | unit-event-portrait/leader | name | level 1 | 0 / 2 | selected | -"
+            "Exhausted | unit-event-portrait/leader | name | level 1 | 0 / 2 | - | - | -",
+            "Ready | unit-event-portrait/leader | name | level 1 | 0 / 2 | selected | - | -"
         ]));
         Assert.That(world.ActionWheel, Is.EqualTo(new WorldActionWheelViewModel(
             new WorldPosition(1, 0),
             [
-                new WorldActionWheelItemViewModel("Exchange", IconMoniker.Exchange, ItemIconKey: null, IsHighlighted: false, new WorldStackAction.Exchange(ready.Id))
+                new WorldActionWheelItemViewModel("Exchange", IconMoniker.Exchange, IsHighlighted: false, new WorldStackAction.Exchange(ready.Id))
             ])));
         Assert.That(world.IsActionWheelVisible, Is.False);
         Assert.That(world.StackItems, Is.EqualTo(items).Using<WorldStackItemViewModel>(ReferenceEquals));
@@ -6857,7 +7039,7 @@ public sealed class WorldScreenViewModelTests
             Cursors = [],
             SelectedPath = null
         }));
-        Assert.That(gameViewModel.Alert.Current, Is.Null);
+        Assert.That(gameViewModel.Alert.Current, Is.EqualTo(new Alert(AlertType.Error, IconMoniker.Warning, "The party cannot reach that location", Details: null)));
         Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(0, 1)));
     }
 
@@ -7137,7 +7319,7 @@ public sealed class WorldScreenViewModelTests
         world.UpdateHover(new WorldPosition(1, 0), null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
         Assert.That(world.CursorType, Is.EqualTo(AssetAnimationKey.CursorType.Default));
 
@@ -7145,7 +7327,7 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
 
         world.InspectStackCommand.Execute(null);
@@ -7257,8 +7439,8 @@ public sealed class WorldScreenViewModelTests
         await world.HandleMapClickAsync(new WorldPosition(1, 0), new WorldPosition(2, 0), 1);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "First | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Second | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "First | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Second | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
 
         world.UpdateHover(new WorldPosition(1, 0), new WorldPosition(0, 0));
@@ -7272,8 +7454,8 @@ public sealed class WorldScreenViewModelTests
         await world.HandleMapClickAsync(new WorldPosition(1, 0), new WorldPosition(0, 0), 1);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "First | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -",
-            "Second | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "First | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -",
+            "Second | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
         Assert.That(gameModel.Snapshot.WorldState.Stacks[second.Id].Position, Is.EqualTo(new WorldPosition(2, 0)));
     }
@@ -7374,6 +7556,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         AttackPromptViewModel prompt = Assert.IsOfType<AttackPromptViewModel>(gameViewModel.TopScreen);
 
@@ -7447,6 +7630,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         AttackPromptViewModel prompt = Assert.IsOfType<AttackPromptViewModel>(gameViewModel.TopScreen);
 
@@ -7504,6 +7688,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(2, 0), null, 1);
 
         AttackPromptViewModel prompt = Assert.IsOfType<AttackPromptViewModel>(gameViewModel.TopScreen);
 
@@ -7558,6 +7743,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
         world.CompleteAnimation();
 
         Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
@@ -7602,7 +7788,7 @@ public sealed class WorldScreenViewModelTests
 
         Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
 
         gameViewModel.EscapeCommand.Execute(null);
@@ -7618,7 +7804,7 @@ public sealed class WorldScreenViewModelTests
         Assert.That(gameViewModel.Screens, Is.EqualTo([world]));
         Assert.That(world.ActionPromptText, Is.Null);
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Stack | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
     }
 
@@ -7672,34 +7858,34 @@ public sealed class WorldScreenViewModelTests
         world.SelectNextStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
 
         world.SelectNextStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
 
         world.SelectPreviousStackCommand.Execute(null);
         world.SelectPreviousStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
 
         world.SelectNextStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
         Assert.That(cameraFocusRequests, Is.EqualTo([
             new WorldPosition(0, 0),
@@ -7766,9 +7952,9 @@ public sealed class WorldScreenViewModelTests
         world.FinishStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
         Assert.That(cameraFocusRequests, Is.EqualTo([new WorldPosition(4, 0)]));
         Assert.That(world.IsEndTurnHighlighted, Is.False);
@@ -7776,9 +7962,9 @@ public sealed class WorldScreenViewModelTests
         world.FinishStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished | -"
         ]));
         Assert.That(cameraFocusRequests, Is.EqualTo([new WorldPosition(4, 0)]));
         Assert.That(world.IsEndTurnHighlighted, Is.True);
@@ -7789,12 +7975,13 @@ public sealed class WorldScreenViewModelTests
         Assert.That(world.FinishStackCommand.CanExecute(null), Is.False);
 
         await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
         world.CompleteAnimation();
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 4 / 6 | selected | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 4 / 6 | selected | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | finished | -"
         ]));
         Assert.That(world.IsEndTurnHighlighted, Is.False);
         Assert.That(world.FinishStackCommand.CanExecute(null), Is.True);
@@ -7802,14 +7989,14 @@ public sealed class WorldScreenViewModelTests
         await world.EndTurnCommand.ExecuteAsync(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -",
-            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -",
+            "Charlie | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
     }
 
     [Test]
-    public async Task ExhaustedStackFinishesTest()
+    public async Task ExhaustedStackTest()
     {
         WorldMap map = TestHelpers.SimpleMap(5, 1);
         WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
@@ -7850,22 +8037,23 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
         world.CompleteAnimation();
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 0 / 6 | selected | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
         ]));
-        Assert.That(cameraFocusRequests, Is.EqualTo([new WorldPosition(1, 0), new WorldPosition(4, 0)]));
-        Assert.That(world.FinishStackCommand.CanExecute(null), Is.True);
+        Assert.That(cameraFocusRequests, Is.EqualTo([new WorldPosition(1, 0)]));
+        Assert.That(world.FinishStackCommand.CanExecute(null), Is.False);
 
-        world.SelectStackItemCommand.Execute(alpha.Id);
+        world.SelectNextStackCommand.Execute(null);
 
         Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
-            "Alpha | unit-event-portrait/leader | name | level 1 | 0 / 6 | selected | -",
-            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | -"
+            "Alpha | unit-event-portrait/leader | name | level 1 | 0 / 6 | - | - | -",
+            "Bravo | unit-event-portrait/leader | name | level 1 | 6 / 6 | selected | - | -"
         ]));
-        Assert.That(world.FinishStackCommand.CanExecute(null), Is.False);
+        Assert.That(cameraFocusRequests, Is.EqualTo([new WorldPosition(1, 0), new WorldPosition(4, 0)]));
     }
 
     [Test]
@@ -7893,7 +8081,7 @@ public sealed class WorldScreenViewModelTests
 
         HotseatTurnScreenViewModel firstTurn = Assert.IsOfType<HotseatTurnScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(firstTurn.LordName, Is.EqualTo("Player1"));
+        Assert.That(firstTurn.Title, Is.EqualTo(new TextSpans([new TextSpan("Player1", TextStyle.None)])));
         Assert.That(firstTurn.RaceTitle, Is.EqualTo("Lord of the Empire"));
         Assert.That(firstTurn.PortraitKey, Is.EqualTo(new AssetSpriteKey.LordFace(WorldRace.Human, 0, IsLarge: true)));
 
@@ -7905,7 +8093,7 @@ public sealed class WorldScreenViewModelTests
 
         HotseatTurnScreenViewModel secondTurn = Assert.IsOfType<HotseatTurnScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(secondTurn.LordName, Is.EqualTo("Player2"));
+        Assert.That(secondTurn.Title, Is.EqualTo(new TextSpans([new TextSpan("Player2", TextStyle.None)])));
         Assert.That(secondTurn.RaceTitle, Is.EqualTo("Lord of the Undead Hordes"));
         Assert.That(secondTurn.PortraitKey, Is.EqualTo(new AssetSpriteKey.LordFace(WorldRace.Undead, 0, IsLarge: true)));
 
@@ -8175,7 +8363,7 @@ public sealed class WorldScreenViewModelTests
 
         LootScreenViewModel loot = Assert.IsOfType<LootScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(loot.Title, Is.EqualTo("Treasure"));
+        Assert.That(loot.Title, Is.EqualTo(new TextSpans([new TextSpan("Treasure", TextStyle.None)])));
         Assert.That(loot.Text, Is.EqualTo("You received an item."));
         Assert.That(loot.Resources, Is.Null);
         Assert.That(
@@ -8231,7 +8419,7 @@ public sealed class WorldScreenViewModelTests
 
         LootScreenViewModel loot = Assert.IsOfType<LootScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(loot.Title, Is.EqualTo("New spells"));
+        Assert.That(loot.Title, Is.EqualTo(new TextSpans([new TextSpan("New spells", TextStyle.None)])));
         Assert.That(loot.Text, Is.EqualTo("You received a spell."));
         Assert.That(loot.Resources, Is.Null);
         Assert.That(
@@ -8349,6 +8537,7 @@ public sealed class WorldScreenViewModelTests
 
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         Assert.That(world.RenderRequest.Animation, Is.EqualTo(new WorldAnimationState.StackMove(
             stack.Id,
@@ -8445,6 +8634,7 @@ public sealed class WorldScreenViewModelTests
         await gameModel.World.DispatchCommandAsync(new WorldStartGameCommand());
         await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
         await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
 
         world.CompleteAnimation();
         world.CompleteAnimation();
@@ -8516,7 +8706,7 @@ public sealed class WorldScreenViewModelTests
 
         LootScreenViewModel loot = Assert.IsOfType<LootScreenViewModel>(gameViewModel.TopScreen);
 
-        Assert.That(loot.Title, Is.EqualTo("Treasure"));
+        Assert.That(loot.Title, Is.EqualTo(new TextSpans([new TextSpan("Treasure", TextStyle.None)])));
         Assert.That(loot.Text, Is.EqualTo("You have captured resources."));
         Assert.That(loot.Resources, Is.EqualTo(new ResourceSetViewModel(new WorldResourceSet(300, 0, 0, 0, 50, 0), ResourceSetProjection.All)));
         Assert.That(loot.Items, Is.Empty);
@@ -8626,5 +8816,602 @@ public sealed class WorldScreenViewModelTests
         Assert.That(world.RenderRequest.Animation, Is.Null);
         Assert.That(world.IsViewPlayerTurn, Is.True);
         Assert.That(world.CurrentPlayerPortraitKey, Is.Null);
+    }
+
+    [Test]
+    public async Task CaptureTerrainExpansionTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(10, 10);
+
+        WorldPlayer human = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Heretic, map);
+        WorldPlayer ai = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Undead, map) with { IsAi = true };
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 6, leadership: 6);
+
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(
+            new WorldCityDefinitionId(WorldRace.Undead, 1),
+            WorldResourceSet.Empty);
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("City"),
+            cityDefinition,
+            ai.Id,
+            new WorldPosition(4, 4),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack"),
+            human.Id,
+            new WorldPosition(1, 5),
+            TestHelpers.SingleUnitGrid(new WorldUnitId("leader"), leader),
+            movementPoints: 6);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(human.LordId, human.Race, LordCategory.Warrior))
+            .WithPlayer(human)
+            .WithDefinition(TestHelpers.SimpleLord(ai.LordId, ai.Race, LordCategory.Warrior))
+            .WithPlayer(ai)
+            .WithCity(city)
+            .WithStack(stack)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await gameModel.World.DispatchCommandAsync(new WorldMoveStackCommand(stack.Id, city.Entrance));
+
+        world.CompleteAnimation();
+
+        Assert.That(world.RenderRequest.Animation, Is.Null);
+        Assert.That(world.EndTurnCommand.CanExecute(null), Is.True);
+        Assert.That(TestHelpers.SerializeMap(world.RenderRequest.State.Map), Is.EqualTo([
+            "..........",
+            "...R......",
+            "..RRR.....",
+            ".RR.RR....",
+            "..RRR.....",
+            "..RRR.....",
+            "...R......",
+            "..........",
+            "..........",
+            ".........."
+        ]));
+    }
+
+    [Test]
+    public async Task MultiTurnPathTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(4, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
+
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("Leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 4, leadership: 6);
+        IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
+            .AddUnit(leader)
+            .Build();
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack1"),
+            player.Id,
+            new WorldPosition(0, 0),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("leader"), leader.Id, 100, 0, 1, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 4);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithStack(stack)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+
+        WorldRenderState renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(3, 0), 1856, Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(0, 0),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(1, 0), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(2, 0), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "4"),
+                new WorldRenderState.PathStep(new WorldPosition(3, 0), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "6")
+            ])
+        }));
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(0, 0)));
+
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+        world.CompleteAnimation();
+        world.CompleteAnimation();
+        world.CompleteAnimation();
+
+        renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(3, 0), 1856, Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(2, 0),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(3, 0), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "2")
+            ]),
+            Animation = null
+        }));
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(2, 0)));
+    }
+
+    [Test]
+    public async Task RememberStackPathTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(6, 2);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
+
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("Leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 24, leadership: 6);
+        IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
+            .AddUnit(leader)
+            .Build();
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack1"),
+            player.Id,
+            new WorldPosition(0, 0),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("leader"), leader.Id, 100, 0, 1, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 24);
+
+        WorldStack other = TestHelpers.SimpleStack(
+            new WorldStackId("Other"),
+            player.Id,
+            new WorldPosition(5, 1),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("other"), leader.Id, 100, 0, 1, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 24);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithStack(stack)
+            .WithStack(other)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+        await world.HandleMapClickAsync(new WorldPosition(5, 1), null, 1);
+
+        WorldRenderState renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [],
+            SelectedPath = null
+        }));
+
+        await world.HandleMapClickAsync(new WorldPosition(2, 1), null, 1);
+
+        renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(2, 1), 1856, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(5, 1),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(4, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(3, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "4"),
+                new WorldRenderState.PathStep(new WorldPosition(2, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "6")
+            ])
+        }));
+
+        await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
+
+        renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(3, 0), 1856, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(0, 0),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(1, 0), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(2, 0), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "4"),
+                new WorldRenderState.PathStep(new WorldPosition(3, 0), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "6")
+            ])
+        }));
+
+        await world.HandleMapClickAsync(new WorldPosition(5, 1), null, 1);
+
+        renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(2, 1), 1856, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(5, 1),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(4, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "2"),
+                new WorldRenderState.PathStep(new WorldPosition(3, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "4"),
+                new WorldRenderState.PathStep(new WorldPosition(2, 1), Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, "6")
+            ])
+        }));
+    }
+
+    [Test]
+    public async Task ContinuePathTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(4, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
+
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("Leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 4, leadership: 6);
+        IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
+            .AddUnit(leader)
+            .Build();
+
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack1"),
+            player.Id,
+            new WorldPosition(0, 0),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("leader"), leader.Id, 100, 0, 1, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 4);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithStack(stack)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        Assert.That(world.ContinuePathCommand.CanExecute(null), Is.False);
+
+        await world.HandleMapClickAsync(new WorldPosition(0, 0), null, 1);
+
+        Assert.That(world.ContinuePathCommand.CanExecute(null), Is.False);
+
+        await world.HandleMapClickAsync(new WorldPosition(3, 0), null, 1);
+
+        Assert.That(world.ContinuePathCommand.CanExecute(null), Is.True);
+
+        world.ContinuePathCommand.Execute(null);
+        world.CompleteAnimation();
+        world.CompleteAnimation();
+        world.CompleteAnimation();
+
+        WorldRenderState renderState = BuildWorldState(world);
+
+        Assert.That(renderState, Is.EqualTo(renderState with
+        {
+            Cursors = [new WorldRenderState.Cursor(new WorldPosition(3, 0), 1856, Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, 1.0)],
+            SelectedPath = new WorldRenderState.PathOverlay(new WorldPosition(2, 0),
+            [
+                new WorldRenderState.PathStep(new WorldPosition(3, 0), Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, "2")
+            ]),
+            Animation = null
+        }));
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id].Position, Is.EqualTo(new WorldPosition(2, 0)));
+        Assert.That(world.ContinuePathCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
+    public async Task InspectStackChangeOwnerLeaveCityTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(5, 5);
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+        WorldPlayer newOwner = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Undead, map) with { IsAi = true };
+        WorldSubrace newSubrace = new(
+            new WorldSubraceId("undead"),
+            newOwner.Id,
+            WorldSubraceType.Undead,
+            new WorldObjectVariant(5));
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 6, leadership: 6);
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(new WorldCityDefinitionId(WorldRace.Human, 1), WorldResourceSet.Empty);
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("city"),
+            cityDefinition,
+            player.Id,
+            new WorldPosition(3, 3),
+            UnitGrid<WorldUnit>.Empty);
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack1"),
+            player.Id,
+            city.Entrance,
+            TestHelpers.SingleUnitGrid(new WorldUnitId("leader"), leader),
+            movementPoints: 6);
+        ScenarioEventDefinition scenarioEvent = new(
+            new ScenarioEventId("Event1"),
+            [WorldRace.Human],
+            [WorldRace.Human],
+            [new ScenarioEventFrequencyCondition(1)],
+            [new ScenarioEventChangeOwnerEffect(new ScenarioStackReference.Stack(stack.Id), new ScenarioEventStackOwner.Subrace(newSubrace.Id), FirstOnly: true, PlayAnimation: true)],
+            Enabled: true,
+            OccurOnce: true,
+            Chance: 100,
+            Order: 0);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithDefinition(TestHelpers.SimpleLord(newOwner.LordId, newOwner.Race, LordCategory.Warrior))
+            .WithPlayer(newOwner)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithSubrace(newSubrace)
+            .WithCity(city)
+            .WithStack(stack)
+            .WithScenarioEvent(scenarioEvent)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        await gameModel.World.DispatchCommandAsync(new WorldStartGameCommand());
+
+        world.CompleteAnimation();
+        world.CompleteAnimation();
+
+        Assert.That(world.EndTurnCommand.CanExecute(null), Is.True);
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[stack.Id], Is.EqualTo(stack with
+        {
+            OwnerId = newOwner.Id,
+            SubraceId = newSubrace.Id,
+            Position = new WorldPosition(4, 4),
+            Direction = WorldStackDirection.South
+        }));
+        Assert.That(world.InspectStackCommand.CanExecute(null), Is.False);
+
+        await world.HandleMapClickAsync(new WorldPosition(4, 4), null, 2);
+
+        Assert.That(gameViewModel.TopScreen, Is.SameAs(world));
+    }
+
+    [Test]
+    public async Task CityExitSoundFogTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(8, 5);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map) with
+        {
+            FogOfWar = TestHelpers.BuildFogOfWar(
+            [
+                "????????",
+                "????????",
+                "????????",
+                "????????",
+                "????????"
+            ])
+        };
+        WorldPlayer other = TestHelpers.SimplePlayer(new WorldPlayerId(2), WorldRace.Undead, map) with { IsAi = true };
+        WorldPlayer newOwner = TestHelpers.SimplePlayer(new WorldPlayerId(3), WorldRace.Heretic, map) with { IsAi = true };
+        WorldSubrace newSubrace = new(
+            new WorldSubraceId("heretic"),
+            newOwner.Id,
+            WorldSubraceType.Heretic,
+            new WorldObjectVariant(5));
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+                TestHelpers.SimpleUnitDefinition("leader", maxHitpoints: 100, initiative: 50, damage: 10),
+                movementPoints: 6, leadership: 6) with
+            {
+                VisionRadius = 1
+            };
+        WorldCityDefinition cityDefinition = TestHelpers.SimpleCityDefinition(new WorldCityDefinitionId(WorldRace.Undead, 1), WorldResourceSet.Empty);
+        WorldCity city = TestHelpers.SimpleCity(
+            new WorldFortificationId("City1"),
+            cityDefinition,
+            other.Id,
+            new WorldPosition(3, 3),
+            UnitGrid<WorldUnit>.Empty);
+        WorldStack stack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack1"),
+            player.Id,
+            new WorldPosition(7, 0),
+            TestHelpers.SingleUnitGrid(new WorldUnitId("leader"), leader),
+            movementPoints: 6);
+        WorldStack otherStack = TestHelpers.SimpleStack(
+            new WorldStackId("Stack2"),
+            other.Id,
+            city.Entrance,
+            TestHelpers.SingleUnitGrid(new WorldUnitId("other-leader"), leader),
+            movementPoints: 6);
+        ScenarioLocationDefinition gate = new(
+            new ScenarioLocationId("Gate"),
+            new ScenarioTextId("Gate"),
+            city.Entrance,
+            0);
+        ScenarioEventDefinition scenarioEvent = new(
+            Id: new ScenarioEventId("Event1"),
+            AffectedRaces: [WorldRace.Human],
+            VerifiedRaces: [WorldRace.Human],
+            Conditions: [new ScenarioEventFrequencyCondition(1)],
+            Effects:
+            [
+                new ScenarioEventChangeOwnerEffect(new ScenarioStackReference.Stack(otherStack.Id), new ScenarioEventStackOwner.Subrace(newSubrace.Id), FirstOnly: true, PlayAnimation: false),
+                new ScenarioEventUnfogEffect(gate.Id, Reveal: true, Radius: null, [player.Id])
+            ],
+            Enabled: true,
+            OccurOnce: true,
+            Chance: 100,
+            Order: 0);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithDefinition(cityDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithDefinition(TestHelpers.SimpleLord(other.LordId, other.Race, LordCategory.Warrior))
+            .WithPlayer(other)
+            .WithDefinition(TestHelpers.SimpleLord(newOwner.LordId, newOwner.Race, LordCategory.Warrior))
+            .WithPlayer(newOwner)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithSubrace(newSubrace)
+            .WithCity(city)
+            .WithStack(stack)
+            .WithStack(otherStack)
+            .WithScenarioLocation(gate)
+            .WithScenarioEvent(scenarioEvent)
+            .BuildSession();
+
+        TestAudioPlayer audioPlayer = new();
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAudioPlayer(audioPlayer).Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+        audioPlayer.Actions.Clear();
+
+        await gameModel.World.DispatchCommandAsync(new WorldStartGameCommand());
+
+        world.CompleteAnimation();
+
+        Assert.That(world.EndTurnCommand.CanExecute(null), Is.True);
+        Assert.That(gameModel.Snapshot.WorldState.Stacks[otherStack.Id], Is.EqualTo(otherStack with
+        {
+            OwnerId = newOwner.Id,
+            SubraceId = newSubrace.Id,
+            Position = new WorldPosition(4, 4),
+            Direction = WorldStackDirection.South
+        }));
+        Assert.That(audioPlayer.Actions, Is.EqualTo(["Sound:turn-start"]));
+    }
+
+    [Test]
+    public async Task SpellInvalidTargetTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(2, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        session.World.DispatchCommand(new WorldStartGameCommand());
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        using GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        world.SelectAction(new WorldCursorAction.CastSpell(new WorldSpellDefinitionId("restore")));
+
+        await world.HandleMapClickAsync(new WorldPosition(1, 0), null, 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(world.ActionPromptText, Is.EqualTo("Select a target for the spell on the map."));
+            Assert.That(gameViewModel.Alert.Current, Is.EqualTo(new Alert(AlertType.Error, IconMoniker.Warning, "You do not know this spell", Details: null)));
+        }
+    }
+
+    [Test]
+    public void StackItemInFortificationTest()
+    {
+        WorldMap map = TestHelpers.SimpleMap(10, 10);
+
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Undead, map);
+
+        UnitDefinition leader = TestHelpers.SimpleLeaderDefinition(
+            TestHelpers.SimpleUnitDefinition("Leader", maxHitpoints: 100, initiative: 50, damage: 10),
+            movementPoints: 6, leadership: 6);
+        IGameDefinitionProvider stackDefinitions = new TestGameDefinitionProviderBuilder()
+            .AddUnit(leader)
+            .Build();
+
+        WorldCapital capital = TestHelpers.SimpleCapital(
+            new WorldFortificationId("Capital"),
+            player.Id,
+            new WorldPosition(4, 4),
+            UnitGrid<WorldUnit>.Empty);
+
+        WorldStack resting = TestHelpers.SimpleStack(
+            new WorldStackId("Resting"),
+            player.Id,
+            new WorldPosition(4, 4),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("leader"), leader.Id, 100, 0, 2, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 6);
+
+        WorldStack roaming = TestHelpers.SimpleStack(
+            new WorldStackId("Roaming"),
+            player.Id,
+            new WorldPosition(7, 7),
+            TestHelpers.StackUnitGrid(
+                stackDefinitions,
+                [(new WorldUnit(new WorldUnitId("leader2"), leader.Id, 100, 0, 1, [], null, false), GridPosition.FrontBottom)]),
+            movementPoints: 6);
+
+        (GameSession session, _) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithDefinition(leader)
+            .WithUnitDynamicUpgrade(new UnitDynamicUpgradeDefinition(
+                leader.Id,
+                UpgradeChangeLevel: 10,
+                UnitDynamicUpgrade.Empty,
+                UnitDynamicUpgrade.Empty))
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .WithSubrace(TestHelpers.NeutralSubrace)
+            .WithStack(resting)
+            .WithStack(roaming)
+            .WithCapital(capital)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().Build();
+        WorldScreenViewModel world = new(gameModel, gameViewModel, new RandomProvider(0));
+        gameViewModel.ShowScreen(world);
+        world.CompleteGameStart();
+
+        Assert.That(FormatStackItems(world.StackItems), Is.EqualTo([
+            "Resting | unit-event-portrait/leader | name | level 2 | 6 / 6 | - | - | fortification",
+            "Roaming | unit-event-portrait/leader | name | level 1 | 6 / 6 | - | - | -"
+        ]));
     }
 }

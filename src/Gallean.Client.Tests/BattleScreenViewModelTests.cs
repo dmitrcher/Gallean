@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Gallean.Common;
+using Gallean.Configuration;
 using Gallean.Engine;
 using Gallean.Engine.Tests;
 using Gallean.Tests.Common;
@@ -79,8 +80,7 @@ public sealed class BattleScreenViewModelTests
         {
             AnimationEasing.LinearEasing => "Linear",
             AnimationEasing.SmoothEasing => "Smooth",
-            AnimationEasing.DecelerateEasing => "Decelerate",
-            _ => throw new ArgumentOutOfRangeException(nameof(easing), easing, null)
+            AnimationEasing.DecelerateEasing => "Decelerate"
         };
     }
 
@@ -258,7 +258,7 @@ public sealed class BattleScreenViewModelTests
         viewModel.SelectItem(LeaderEquipmentSlot.Battle1);
 
         Assert.That(viewModel.Items.Select(item => item.IsActive), Is.EqualTo([true]));
-        Assert.That(viewModel.AttackerGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 leaderId,
                 new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
@@ -271,6 +271,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 100,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: true,
                 null,
                 feedback: [],
@@ -288,13 +289,14 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 50,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.AllyReachableColor,
                 feedback: [],
                 statuses: [],
                 hitpointsAnimation: AnimationRange.None)
         ]));
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -307,6 +309,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 marker: null,
                 feedback: [],
@@ -487,7 +490,7 @@ public sealed class BattleScreenViewModelTests
         BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
         await viewModel.CompleteTransitionAsync();
 
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -500,6 +503,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyReachableColor,
                 feedback: [],
@@ -509,20 +513,20 @@ public sealed class BattleScreenViewModelTests
 
         Assert.That(viewModel.TargetUnit, Is.Null);
         Assert.That(viewModel.IsPlayerTurn, Is.True);
-        Assert.That(viewModel.DefenderUnit, Is.Null);
+        Assert.That(viewModel.RightUnit, Is.Null);
 
-        BattleUnitCardViewModel attackerCard = Assert.NotNull(viewModel.AttackerUnit);
+        BattleUnitCardViewModel attackerCard = Assert.NotNull(viewModel.LeftUnit);
 
         Assert.That(attackerCard.UnitId, Is.EqualTo(attackerId));
         Assert.That(attackerCard.Side, Is.EqualTo(BattleSide.Attacker));
 
-        List<BattleGridUnitViewModel> defenderUnits = [.. viewModel.DefenderGrid.Units];
+        List<BattleGridUnitViewModel> defenderUnits = [.. viewModel.RightGrid.Units];
 
         viewModel.Hover(new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom));
 
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo(defenderUnits).Using<BattleGridUnitViewModel>(ReferenceEquals));
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo(defenderUnits).Using<BattleGridUnitViewModel>(ReferenceEquals));
 
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -535,6 +539,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyTargetColor,
                 feedback: [],
@@ -554,11 +559,11 @@ public sealed class BattleScreenViewModelTests
         Assert.That(target.MaxHitpoints, Is.EqualTo(30));
         Assert.That(target.HitpointsAnimation, Is.EqualTo(AnimationRange.None));
         Assert.That(target.Statuses, Is.Empty);
-        Assert.That(viewModel.DefenderUnit, Is.Null);
+        Assert.That(viewModel.RightUnit, Is.Null);
 
         viewModel.Hover(null);
 
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -571,6 +576,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyReachableColor,
                 feedback: [],
@@ -664,15 +670,15 @@ public sealed class BattleScreenViewModelTests
             false,
             false,
             false,
-            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor)),
+            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor), false),
             new StatValueViewModel(TextSpans.FromText("5"), 0),
             null,
             null,
             [
-                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null),
-                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null),
-                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null),
-                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("30"), 0), null)
+                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null, null),
+                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("30"), 0), null, null)
             ],
             null,
             null,
@@ -680,7 +686,9 @@ public sealed class BattleScreenViewModelTests
             [
                 new BattleStatusEffectViewModel(new BattleUnitState.StatusEffect(BattleUnitState.StatusEffectType.Poison))
             ],
-            [])));
+            [],
+            Summons: null,
+            GrantedWards: null)));
 
         viewModel.HideUnitDetails();
 
@@ -768,15 +776,15 @@ public sealed class BattleScreenViewModelTests
             false,
             false,
             false,
-            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor)),
+            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor), false),
             new StatValueViewModel(TextSpans.FromText("50"), 25),
             null,
             null,
             [
-                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null),
-                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null),
-                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null),
-                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("50"), 0), null)
+                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null, null),
+                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("50"), 0), null, null)
             ],
             null,
             null,
@@ -784,7 +792,9 @@ public sealed class BattleScreenViewModelTests
             [
                 new BattleStatusEffectViewModel(new BattleUnitState.StatusEffect(BattleUnitState.StatusEffectType.IncreaseDamage))
             ],
-            [])));
+            [],
+            Summons: null,
+            GrantedWards: null)));
     }
 
     [Test]
@@ -884,21 +894,23 @@ public sealed class BattleScreenViewModelTests
             false,
             false,
             false,
-            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor)),
+            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor), false),
             new StatValueViewModel(TextSpans.FromText("50"), 0),
             null,
             null,
             [
-                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null),
-                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null),
-                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null),
-                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("50"), 0), null)
+                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null, null),
+                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("50"), 0), null, null)
             ],
             null,
             null,
             null,
             [],
-            [])));
+            [],
+            Summons: null,
+            GrantedWards: null)));
     }
 
     [Test]
@@ -1081,11 +1093,11 @@ public sealed class BattleScreenViewModelTests
 
         Assert.That(gameModel.Snapshot.BattleState, Is.Null);
         Assert.That(viewModel.RenderState, Is.EqualTo(renderState));
-        Assert.That(FormatGrid(viewModel.AttackerGrid, 1.0), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.LeftGrid, 1.0), Is.EqualTo([
             "unit 1 unit-face/attacker at 2,1 span 1 hitpoints 100/100 Alive current False ",
             "unit 1 feedback Heal +1 XP"
         ]));
-        Assert.That(FormatGrid(viewModel.DefenderGrid, 1.0), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.RightGrid, 1.0), Is.EqualTo([
             "unit 2 unit-face/enemy at 2,0 span 1 hitpoints 0/30 Dead current False "
         ]));
         Assert.That(viewModel.CurrentUnit, Is.Null);
@@ -1336,7 +1348,10 @@ public sealed class BattleScreenViewModelTests
             .ResolveSound(_ => null)
             .Build();
 
-        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAssets(assets).Build();
+        GameViewModel gameViewModel = new TestGameViewModelBuilder()
+            .WithAssets(assets)
+            .WithSettings(GameSettings.Create(100, 100, false, 100, 5, 10, BattleSpeed.Normal, UiSize.Normal, true, MovementSpeed.Normal, null, null, BattlePosition.Right))
+            .Build();
         IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
             .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Attack, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: 1, SecondTriggerFrame: 0))
             .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
@@ -1530,7 +1545,7 @@ public sealed class BattleScreenViewModelTests
         Assert.That(FormatProperties(viewModel.AnimationState.Sequence.Properties, framesPerSecond), Is.EqualTo([
             "unit 2 hitpoints 30 -> 20 at 7 for 12 frames Decelerate"
         ]));
-        Assert.That(FormatGrid(viewModel.DefenderGrid, framesPerSecond), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.RightGrid, framesPerSecond), Is.EqualTo([
             "unit 2 unit-face/enemy at 2,0 span 1 hitpoints 30/30 Alive current False #ffac2c2a",
             "unit 2 feedback Damage -10",
             "unit 2 feedback 0 -> 1 at 7 for 3 frames Smooth",
@@ -1553,7 +1568,7 @@ public sealed class BattleScreenViewModelTests
 
         Assert.That(viewModel.TargetUnit, Is.Null);
 
-        Assert.That(FormatGrid(viewModel.DefenderGrid, framesPerSecond), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.RightGrid, framesPerSecond), Is.EqualTo([
             "unit 2 unit-face/enemy at 2,0 span 1 hitpoints 20/30 Alive current True "
         ]));
     }
@@ -1660,12 +1675,9 @@ public sealed class BattleScreenViewModelTests
         Assert.That(FormatProperties(viewModel.AnimationState.Sequence.Properties, framesPerSecond), Is.EqualTo([
             "unit 1 hitpoints 60 -> 90 at 0 for 12 frames Decelerate"
         ]));
-        Assert.That(FormatGrid(viewModel.AttackerGrid, framesPerSecond), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.LeftGrid, framesPerSecond), Is.EqualTo([
             "unit 1 unit-face/leader at 2,1 span 1 hitpoints 60/100 Alive current True ",
-            "unit 1 feedback Action Item",
-            "unit 1 feedback 0 -> 1 at 0 for 3 frames Smooth",
-            "unit 1 feedback 1 -> 0 at 12 for 3 frames Smooth",
-            "unit 1 feedback Heal Healed",
+            "unit 1 feedback Action Item\nHealed",
             "unit 1 feedback 0 -> 1 at 0 for 3 frames Smooth",
             "unit 1 feedback 1 -> 0 at 12 for 3 frames Smooth",
             "unit 1 hitpoints 60 -> 90 at 0 for 12 frames Decelerate"
@@ -1692,7 +1704,7 @@ public sealed class BattleScreenViewModelTests
         Assert.That(settledCard.MaxHitpoints, Is.EqualTo(30));
         Assert.That(settledCard.HitpointsAnimation, Is.EqualTo(AnimationRange.None));
 
-        Assert.That(FormatGrid(viewModel.AttackerGrid, framesPerSecond), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.LeftGrid, framesPerSecond), Is.EqualTo([
             "unit 1 unit-face/leader at 2,1 span 1 hitpoints 90/100 Alive current False #ffac2c2a"
         ]));
     }
@@ -1780,13 +1792,13 @@ public sealed class BattleScreenViewModelTests
         Assert.That(gameModel.Snapshot.BattleState, Is.Not.Null);
         Assert.That(gameModel.Snapshot.BattleState.CurrentUnitId, Is.EqualTo(summonerId));
         Assert.That(viewModel.RenderState.Placeholders, Is.EqualTo([
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(backCenter, Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), Theme.Battle.GroundMarker.SummonReachableColor)
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackBottom, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor)
         ]));
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -1799,6 +1811,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 marker: null,
                 feedback: [],
@@ -1808,7 +1821,7 @@ public sealed class BattleScreenViewModelTests
 
         viewModel.Hover(backCenter);
 
-        Assert.That(viewModel.AttackerGrid.Tiles, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Tiles, Is.EqualTo([
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), row: 1, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), row: 0, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), row: 2, column: 0, Theme.Battle.GridMarker.SummonReachableColor),
@@ -1912,14 +1925,14 @@ public sealed class BattleScreenViewModelTests
         viewModel.Hover(backCenter);
 
         Assert.That(viewModel.RenderState.Placeholders, Is.EqualTo([
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), Theme.Battle.GroundMarker.SummonTargetColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), Theme.Battle.GroundMarker.SummonTargetColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), Theme.Battle.GroundMarker.SummonTargetColor),
-            new Placeholder(backCenter, Theme.Battle.GroundMarker.SummonTargetColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), Theme.Battle.GroundMarker.SummonTargetColor)
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonTargetColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontTop, IsLarge: false), Theme.Battle.GroundMarker.SummonTargetColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackBottom, IsLarge: false), Theme.Battle.GroundMarker.SummonTargetColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonTargetColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackTop, IsLarge: false), Theme.Battle.GroundMarker.SummonTargetColor)
         ]));
 
-        Assert.That(viewModel.AttackerGrid.Tiles, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Tiles, Is.EqualTo([
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), row: 1, column: 1, Theme.Battle.GridMarker.SummonTargetColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), row: 0, column: 1, Theme.Battle.GridMarker.SummonTargetColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), row: 2, column: 0, Theme.Battle.GridMarker.SummonTargetColor),
@@ -2030,7 +2043,7 @@ public sealed class BattleScreenViewModelTests
 
         Assert.That(gameModel.Snapshot.BattleState, Is.Not.Null);
         Assert.That(gameModel.Snapshot.BattleState.CurrentUnitId, Is.EqualTo(summonerId));
-        Assert.That(viewModel.AttackerGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 summonerId,
                 new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
@@ -2043,6 +2056,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: true,
                 null,
                 feedback: [],
@@ -2060,13 +2074,14 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 40,
                 BattleUnitState.Presence.Dead,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 null,
                 feedback: [],
                 statuses: [],
                 hitpointsAnimation: AnimationRange.None)
         ]));
-        Assert.That(viewModel.AttackerGrid.Tiles, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Tiles, Is.EqualTo([
             new BattleGridTileViewModel(corpseTile, row: 1, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), row: 0, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), row: 2, column: 0, Theme.Battle.GridMarker.SummonReachableColor),
@@ -2074,16 +2089,16 @@ public sealed class BattleScreenViewModelTests
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), row: 0, column: 0, Theme.Battle.GridMarker.SummonReachableColor)
         ]));
         Assert.That(viewModel.RenderState.Placeholders, Is.EqualTo([
-            new Placeholder(corpseTile, Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackCenter), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), Theme.Battle.GroundMarker.SummonReachableColor)
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackBottom, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor)
         ]));
 
         viewModel.Hover(corpseTile);
 
-        Assert.That(viewModel.AttackerGrid.Tiles, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Tiles, Is.EqualTo([
             new BattleGridTileViewModel(corpseTile, row: 1, column: 1, Theme.Battle.GridMarker.SummonTargetColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), row: 0, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), row: 2, column: 0, Theme.Battle.GridMarker.SummonReachableColor),
@@ -2091,11 +2106,11 @@ public sealed class BattleScreenViewModelTests
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), row: 0, column: 0, Theme.Battle.GridMarker.SummonReachableColor)
         ]));
         Assert.That(viewModel.RenderState.Placeholders, Is.EqualTo([
-            new Placeholder(corpseTile, Theme.Battle.GroundMarker.SummonTargetColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackCenter), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), Theme.Battle.GroundMarker.SummonReachableColor)
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonTargetColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackBottom, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor)
         ]));
 
         Task turnTask = viewModel.ClickAsync(corpseTile);
@@ -2214,11 +2229,11 @@ public sealed class BattleScreenViewModelTests
         viewModel.SelectItem(LeaderEquipmentSlot.Battle1);
 
         Assert.That(viewModel.RenderState.Placeholders, Is.EqualTo([
-            new Placeholder(frontCenter, Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackCenter), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), Theme.Battle.GroundMarker.SummonReachableColor)
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackBottom, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor)
         ]));
 
         Task turnTask = viewModel.ClickAsync(frontCenter);
@@ -2598,9 +2613,9 @@ public sealed class BattleScreenViewModelTests
         BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
 
         Assert.That(viewModel.IsPlayerTurn, Is.False);
-        Assert.That(viewModel.AttackerUnit, Is.Null);
+        Assert.That(viewModel.LeftUnit, Is.Null);
 
-        BattleUnitCardViewModel defenderCard = Assert.NotNull(viewModel.DefenderUnit);
+        BattleUnitCardViewModel defenderCard = Assert.NotNull(viewModel.RightUnit);
 
         Assert.That(defenderCard.UnitId, Is.EqualTo(enemyId));
         Assert.That(defenderCard.Side, Is.EqualTo(BattleSide.Defender));
@@ -2790,7 +2805,7 @@ public sealed class BattleScreenViewModelTests
 
         Assert.That(gameModel.Snapshot.BattleState, Is.Not.Null);
         Assert.That(gameModel.Snapshot.BattleState.CurrentUnitId, Is.EqualTo(secondId));
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -2803,6 +2818,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyTargetColor,
                 feedback: [],
@@ -2912,7 +2928,7 @@ public sealed class BattleScreenViewModelTests
         viewModel.SelectItem(LeaderEquipmentSlot.Battle1);
         viewModel.Hover(new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom));
 
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 enemyId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
@@ -2925,6 +2941,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyTargetColor,
                 feedback: [],
@@ -2942,12 +2959,26 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyTargetColor,
                 feedback: [],
                 statuses: [],
                 hitpointsAnimation: AnimationRange.None)
         ]));
+
+        BattleGridTile backTop = new(BattleSide.Defender, GridPosition.BackTop);
+
+        Assert.That(viewModel.RightGrid.Tiles, Is.EqualTo([
+            new BattleGridTileViewModel(new BattleGridTile(BattleSide.Defender, GridPosition.FrontCenter), row: 1, column: 0, marker: null),
+            new BattleGridTileViewModel(new BattleGridTile(BattleSide.Defender, GridPosition.BackBottom), row: 2, column: 1, marker: null),
+            new BattleGridTileViewModel(new BattleGridTile(BattleSide.Defender, GridPosition.BackCenter), row: 1, column: 1, marker: null),
+            new BattleGridTileViewModel(backTop, row: 0, column: 1, marker: null)
+        ]));
+
+        viewModel.Hover(backTop);
+
+        Assert.That(viewModel.CursorType, Is.EqualTo(AssetAnimationKey.CursorType.SelectUnit));
     }
 
     [Test]
@@ -3025,7 +3056,7 @@ public sealed class BattleScreenViewModelTests
 
         viewModel.Hover(new BattleGridTile(BattleSide.Defender, GridPosition.BackTop));
 
-        Assert.That(viewModel.DefenderGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 giantId,
                 new BattleGridTile(BattleSide.Defender, GridPosition.FrontTop),
@@ -3038,6 +3069,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 300,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 Theme.Battle.GridMarker.EnemyTargetColor,
                 feedback: [],
@@ -3887,8 +3919,8 @@ public sealed class BattleScreenViewModelTests
             1,
             [
                 UnitModifier.FromEquipment(banner.Id),
-                new UnitModifier(potion.Id, RemainingTurns: 3),
-                new UnitModifier(elixir.Id, RemainingTurns: 1),
+                UnitModifier.FromPotion(potion.Id, 3),
+                UnitModifier.FromPotion(elixir.Id, 1),
                 new UnitModifier(curse.Id, RemainingTurns: 2)
             ],
             [],
@@ -3940,7 +3972,7 @@ public sealed class BattleScreenViewModelTests
             .Build();
         BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
 
-        Assert.That(viewModel.AttackerGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 attackerId,
                 new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
@@ -3953,17 +3985,18 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 110,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: true,
                 null,
                 feedback: [],
                 statuses:
                 [
-                    new UnitModifierStatusViewModel(UnitModifierType.Weaken, [new UnitModifierViewModel("-20% initiative", null, UnitModifierType.Weaken)]),
-                    new UnitModifierStatusViewModel(UnitModifierType.Boost,
+                    new UnitModifierStatusViewModel(UnitModifierCategory.Magic, UnitModifierType.Weaken, [new UnitModifierViewModel("-20% initiative", null, UnitModifierCategory.Magic, UnitModifierType.Weaken)]),
+                    new UnitModifierStatusViewModel(UnitModifierCategory.Magic, UnitModifierType.Boost, [new UnitModifierViewModel("Ward against Fire", TrSpans("Until the caster's next turn"), UnitModifierCategory.Magic, UnitModifierType.Boost)]),
+                    new UnitModifierStatusViewModel(UnitModifierCategory.Potion, UnitModifierType.Boost,
                     [
-                        new UnitModifierViewModel("+30% damage", null, UnitModifierType.Boost),
-                        new UnitModifierViewModel("+10 hit points", null, UnitModifierType.Boost),
-                        new UnitModifierViewModel("Ward against Fire", TrSpans("Until the caster's next turn"), UnitModifierType.Boost)
+                        new UnitModifierViewModel("+30% damage", null, UnitModifierCategory.Potion, UnitModifierType.Boost),
+                        new UnitModifierViewModel("+10 hit points", null, UnitModifierCategory.Potion, UnitModifierType.Boost)
                     ])
                 ],
                 hitpointsAnimation: AnimationRange.None)
@@ -3984,29 +4017,31 @@ public sealed class BattleScreenViewModelTests
             false,
             false,
             false,
-            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor)),
+            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor), false),
             new StatValueViewModel(TextSpans.FromText("50"), 15),
             null,
             null,
             [
-                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null),
-                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 10), null),
-                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null),
-                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("50"), -10), null)
+                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null, null),
+                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 10), null, null),
+                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("50"), -10), null, null)
             ],
             null,
             null,
             null,
             [
-                new UnitModifierStatusViewModel(UnitModifierType.Weaken, [new UnitModifierViewModel("-20% initiative", null, UnitModifierType.Weaken)]),
-                new UnitModifierStatusViewModel(UnitModifierType.Boost,
+                new UnitModifierStatusViewModel(UnitModifierCategory.Magic, UnitModifierType.Weaken, [new UnitModifierViewModel("-20% initiative", null, UnitModifierCategory.Magic, UnitModifierType.Weaken)]),
+                new UnitModifierStatusViewModel(UnitModifierCategory.Magic, UnitModifierType.Boost, [new UnitModifierViewModel("Ward against Fire", TrSpans("Until the caster's next turn"), UnitModifierCategory.Magic, UnitModifierType.Boost)]),
+                new UnitModifierStatusViewModel(UnitModifierCategory.Potion, UnitModifierType.Boost,
                 [
-                    new UnitModifierViewModel("+30% damage", null, UnitModifierType.Boost),
-                    new UnitModifierViewModel("+10 hit points", null, UnitModifierType.Boost),
-                    new UnitModifierViewModel("Ward against Fire", TrSpans("Until the caster's next turn"), UnitModifierType.Boost)
+                    new UnitModifierViewModel("+30% damage", null, UnitModifierCategory.Potion, UnitModifierType.Boost),
+                    new UnitModifierViewModel("+10 hit points", null, UnitModifierCategory.Potion, UnitModifierType.Boost)
                 ])
             ],
-            [new UnitPermanentModifierViewModel(UnitPermanentModifierType.Common, IconMoniker.Armor, "+10 armor", "From equipment", null, 1)])));
+            [new UnitPermanentModifierViewModel(UnitPermanentModifierType.Common, IconMoniker.Armor, "+10 armor", "From equipment", null, 1, [])],
+            Summons: null,
+            GrantedWards: null)));
     }
 
     [Test]
@@ -4077,7 +4112,7 @@ public sealed class BattleScreenViewModelTests
 
         double framesPerSecond = viewModel.AnimationState.Rate.FramesPerSecond;
 
-        Assert.That(FormatGrid(viewModel.AttackerGrid, framesPerSecond), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.LeftGrid, framesPerSecond), Is.EqualTo([
             "unit 1 unit-face/attacker at 2,1 span 1 hitpoints 100/100 Alive current True ",
             "unit 1 feedback Heal +40 XP",
             "unit 1 feedback 0 -> 1 at 27 for 3 frames Smooth"
@@ -4086,7 +4121,7 @@ public sealed class BattleScreenViewModelTests
         viewModel.CompleteAnimation(TimeSpan.Zero);
         await turnTask;
 
-        Assert.That(FormatGrid(viewModel.AttackerGrid, framesPerSecond), Is.EqualTo([
+        Assert.That(FormatGrid(viewModel.LeftGrid, framesPerSecond), Is.EqualTo([
             "unit 1 unit-face/attacker at 2,1 span 1 hitpoints 100/100 Alive current False ",
             "unit 1 feedback Heal +40 XP"
         ]));
@@ -4485,7 +4520,10 @@ public sealed class BattleScreenViewModelTests
             .ResolveSound(_ => null)
             .Build();
 
-        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAssets(assets).Build();
+        GameViewModel gameViewModel = new TestGameViewModelBuilder()
+            .WithAssets(assets)
+            .WithSettings(GameSettings.Create(100, 100, false, 100, 5, 10, BattleSpeed.Normal, UiSize.Normal, true, MovementSpeed.Normal, null, null, BattlePosition.Right))
+            .Build();
         IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
             .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Attack, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: 1, SecondTriggerFrame: 0))
             .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
@@ -4606,23 +4644,25 @@ public sealed class BattleScreenViewModelTests
             false,
             false,
             false,
-            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor)),
+            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor), false),
             new StatValueViewModel(TextSpans.FromText("5"), 0),
             null,
             null,
             [
-                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null),
-                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null),
-                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("80%"), -8), null),
-                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("30"), 0), null)
+                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null, null),
+                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("80%"), -8), null, null),
+                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("30"), 0), null, null)
             ],
             null,
             null,
             null,
             [
-                new UnitModifierStatusViewModel(UnitModifierType.Weaken, [new UnitModifierViewModel("-10% accuracy", null, UnitModifierType.Weaken)])
+                new UnitModifierStatusViewModel(UnitModifierCategory.Magic, UnitModifierType.Weaken, [new UnitModifierViewModel("-10% accuracy", null, UnitModifierCategory.Magic, UnitModifierType.Weaken)])
             ],
-            [])));
+            [],
+            Summons: null,
+            GrantedWards: null)));
     }
 
     [Test]
@@ -4818,7 +4858,7 @@ public sealed class BattleScreenViewModelTests
 
         Assert.That(gameModel.Snapshot.BattleState, Is.Not.Null);
         Assert.That(gameModel.Snapshot.BattleState.CurrentUnitId, Is.EqualTo(summonerId));
-        Assert.That(viewModel.AttackerGrid.Units, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
             new BattleGridUnitViewModel(
                 summonerId,
                 new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
@@ -4831,6 +4871,7 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 30,
                 BattleUnitState.Presence.Alive,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: true,
                 null,
                 feedback: [],
@@ -4848,13 +4889,14 @@ public sealed class BattleScreenViewModelTests
                 maxHitpoints: 60,
                 BattleUnitState.Presence.Dead,
                 isPendingUpgrade: false,
+                highLevelRank: 0,
                 isCurrent: false,
                 null,
                 feedback: [],
                 statuses: [],
                 hitpointsAnimation: AnimationRange.None)
         ]));
-        Assert.That(viewModel.AttackerGrid.Tiles, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Tiles, Is.EqualTo([
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), row: 1, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), row: 0, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), row: 2, column: 0, Theme.Battle.GridMarker.SummonReachableColor),
@@ -4862,11 +4904,11 @@ public sealed class BattleScreenViewModelTests
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), row: 0, column: 0, Theme.Battle.GridMarker.SummonReachableColor)
         ]));
         Assert.That(viewModel.RenderState.Placeholders, Is.EqualTo([
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(backCenter, Theme.Battle.GroundMarker.SummonReachableColor),
-            new Placeholder(new BattleGridTile(BattleSide.Attacker, GridPosition.BackTop), Theme.Battle.GroundMarker.SummonReachableColor)
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.FrontTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackBottom, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackCenter, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor),
+            new Placeholder(new BattleGridFootprint(BattlePosition.Left, GridPosition.BackTop, IsLarge: false), Theme.Battle.GroundMarker.SummonReachableColor)
         ]));
         Assert.That(viewModel.RenderState.HitTargets, Is.EqualTo([
             new HitTarget(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), new Rect(335.336, 244.781, 89.76, 40.8)),
@@ -4881,7 +4923,7 @@ public sealed class BattleScreenViewModelTests
 
         viewModel.Hover(backCenter);
 
-        Assert.That(viewModel.AttackerGrid.Tiles, Is.EqualTo([
+        Assert.That(viewModel.LeftGrid.Tiles, Is.EqualTo([
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontCenter), row: 1, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.FrontTop), row: 0, column: 1, Theme.Battle.GridMarker.SummonReachableColor),
             new BattleGridTileViewModel(new BattleGridTile(BattleSide.Attacker, GridPosition.BackBottom), row: 2, column: 0, Theme.Battle.GridMarker.SummonReachableColor),
@@ -4901,5 +4943,664 @@ public sealed class BattleScreenViewModelTests
             (summonedImp, GridPosition.BackCenter)
         ]));
         Assert.That(gameModel.Snapshot.BattleState.CurrentUnitId, Is.EqualTo(enemyId));
+    }
+
+    [Test]
+    public async Task AutoBattleTest()
+    {
+        UnitDefinition attackerDefinition = TestHelpers.SimpleUnitDefinition("attacker", maxHitpoints: 100, initiative: 50, damage: 10);
+        UnitDefinition enemyDefinition = TestHelpers.SimpleUnitDefinition("enemy", maxHitpoints: 30, initiative: 30, damage: 5);
+
+        GlobalVariables globals = new() { BattleInitiativeVariance = 0, BattleDamageVariance = 0 };
+        WorldMap map = TestHelpers.SimpleMap(1, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithGlobals(globals)
+            .WithDefinition(attackerDefinition)
+            .WithDefinition(enemyDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+
+        BattleUnitId attackerId = new(1);
+        BattleUnitId enemyId = new(2);
+
+        BattleUnit attacker = TestHelpers.SimpleBattleUnit(attackerId, null, attackerDefinition.Id, BattleSide.Attacker, hitpoints: 100);
+        BattleUnit enemy = TestHelpers.SimpleBattleUnit(enemyId, null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 30);
+
+        BattleState battleState = new BattleStateBuilder(engine.Definitions)
+            .Add(attacker)
+            .Add(enemy)
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+
+        EngineContext battleEngine = new(new RandomProvider(0), engine.Definitions, engine.UnitStats, GameScenarioProvider.Empty, globals);
+        await gameModel.RunAsync(() =>
+        {
+            gameModel.Session.StartBattle(new BattleSession(
+                battleEngine,
+                battleState,
+                NullBattleUnitUpgradeResolver.Instance,
+                _ =>
+                {
+                },
+                isAttackerAi: false,
+                isDefenderAi: true,
+                canAutoResolve: true,
+                new WorldPosition(0, 0)));
+        });
+        BattleModel battle = Assert.NotNull(gameModel.ActiveBattle);
+
+        TestAssetProviderBuilder assetBuilder = new();
+        Sprite sprite = assetBuilder.CreateSprite(SKColors.Transparent, 80, 120);
+        Animation animation = assetBuilder.CreateAnimation(new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 0, OffsetY: 0, TriggerFrame: null, SecondTriggerFrame: null), [sprite]);
+        using TestAssetProvider assets = assetBuilder
+            .ResolveSprite(_ => sprite)
+            .ResolveAnimation(_ => animation)
+            .ResolveSound(_ => null)
+            .Build();
+
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAssets(assets).Build();
+        IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
+            .WithAnimation(new AssetAnimationKey.BattleUnit(attackerDefinition.Id, AssetAnimationKey.BattleUnitPose.Attack, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: 1, SecondTriggerFrame: 0))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(attackerDefinition.Id, AssetAnimationKey.BattleUnitPose.Hit, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(attackerDefinition.Id, AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(enemyDefinition.Id, AssetAnimationKey.BattleUnitPose.Attack, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: 1, SecondTriggerFrame: 0))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(enemyDefinition.Id, AssetAnimationKey.BattleUnitPose.Hit, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(enemyDefinition.Id, AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .Build();
+        BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
+        gameViewModel.OpenScreen(viewModel);
+        await viewModel.CompleteTransitionAsync();
+
+        Assert.That(viewModel.IsAutoBattle, Is.False);
+        Assert.That(viewModel.IsPlayerTurn, Is.True);
+        Assert.That(viewModel.ToggleAutoBattleCommand.CanExecute(null), Is.True);
+
+        Task autoBattleTask = viewModel.ToggleAutoBattleCommand.ExecuteAsync(null);
+
+        BattleState attackState = Assert.NotNull(gameModel.Snapshot.BattleState);
+        Assert.That(attackState.CurrentUnitId, Is.EqualTo(enemyId));
+        Assert.That(attackState.GetUnit(enemyId).Hitpoints, Is.EqualTo(20));
+        Assert.That(viewModel.IsAutoBattle, Is.True);
+        Assert.That(viewModel.DefendCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.ToggleAutoBattleCommand.CanExecute(null), Is.True);
+
+        viewModel.CompleteAnimation(TimeSpan.Zero);
+
+        BattleState counterattackState = Assert.NotNull(gameModel.Snapshot.BattleState);
+        Assert.That(counterattackState.CurrentUnitId, Is.EqualTo(attackerId));
+        Assert.That(counterattackState.GetUnit(attackerId).Hitpoints, Is.EqualTo(95));
+
+        await viewModel.ToggleAutoBattleCommand.ExecuteAsync(null);
+        viewModel.CompleteAnimation(TimeSpan.Zero);
+        await autoBattleTask;
+
+        BattleState finalState = Assert.NotNull(gameModel.Snapshot.BattleState);
+        Assert.That(finalState.CurrentUnitId, Is.EqualTo(attackerId));
+        Assert.That(finalState.RoundNumber, Is.EqualTo(2));
+        Assert.That(viewModel.IsAutoBattle, Is.False);
+        Assert.That(viewModel.IsPlayerTurn, Is.True);
+        Assert.That(viewModel.DefendCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public async Task ReachAllEmptyTileTest()
+    {
+        UnitDefinition attackerDefinition = TestHelpers.SimpleUnitDefinition("attacker", maxHitpoints: 100, initiative: 50, damage: 10) with
+        {
+            Attack = TestHelpers.SimpleAttack(new UnitAttackDefinitionId("attacker"), initiative: 50, damage: 10, accuracy: 100, reach: UnitAttackReach.All)
+        };
+        UnitDefinition enemyDefinition = TestHelpers.SimpleUnitDefinition("enemy", maxHitpoints: 30, initiative: 30, damage: 5);
+
+        GlobalVariables globals = new() { BattleInitiativeVariance = 0, BattleDamageVariance = 0 };
+        WorldMap map = TestHelpers.SimpleMap(1, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithGlobals(globals)
+            .WithDefinition(attackerDefinition)
+            .WithDefinition(enemyDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+
+        BattleUnitId attackerId = new(1);
+        BattleUnitId enemyId = new(2);
+
+        BattleUnit attacker = TestHelpers.SimpleBattleUnit(attackerId, null, attackerDefinition.Id, BattleSide.Attacker, hitpoints: 100);
+        BattleUnit enemy = TestHelpers.SimpleBattleUnit(enemyId, null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 30);
+
+        BattleState battleState = new BattleStateBuilder(engine.Definitions)
+            .Add(attacker)
+            .Add(enemy)
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+
+        EngineContext battleEngine = new(new RandomProvider(0), engine.Definitions, engine.UnitStats, GameScenarioProvider.Empty, globals);
+        await gameModel.RunAsync(() =>
+        {
+            gameModel.Session.StartBattle(new BattleSession(
+                battleEngine,
+                battleState,
+                NullBattleUnitUpgradeResolver.Instance,
+                _ =>
+                {
+                },
+                isAttackerAi: false,
+                isDefenderAi: false,
+                canAutoResolve: true,
+                new WorldPosition(0, 0)));
+        });
+        BattleModel battle = Assert.NotNull(gameModel.ActiveBattle);
+
+        TestAssetProviderBuilder assetBuilder = new();
+        Sprite sprite = assetBuilder.CreateSprite(SKColors.Transparent, 80, 120);
+        Animation animation = assetBuilder.CreateAnimation(new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 0, OffsetY: 0, TriggerFrame: null, SecondTriggerFrame: null), [sprite]);
+        using TestAssetProvider assets = assetBuilder
+            .ResolveSprite(_ => sprite)
+            .ResolveAnimation(_ => animation)
+            .ResolveSound(_ => null)
+            .Build();
+
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAssets(assets).Build();
+        IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Attack, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 16, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: 7, SecondTriggerFrame: 0))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Hit, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 9, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .Build();
+        BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
+        gameViewModel.OpenScreen(viewModel);
+        await viewModel.CompleteTransitionAsync();
+
+        BattleGridTile backTop = new(BattleSide.Defender, GridPosition.BackTop);
+
+        viewModel.Hover(backTop);
+
+        Assert.That(viewModel.CursorType, Is.EqualTo(AssetAnimationKey.CursorType.CastSpell));
+
+        Task turnTask = viewModel.ClickAsync(backTop);
+
+        viewModel.CompleteAnimation(TimeSpan.Zero);
+        await turnTask;
+
+        Assert.That(gameModel.Snapshot.BattleState, Is.Not.Null);
+        Assert.That(gameModel.Snapshot.BattleState.DefenderGrid.GetUnits(), Is.EqualTo([
+            (TestHelpers.SimpleBattleUnit(enemyId, null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 20), GridPosition.FrontBottom)
+        ]));
+    }
+
+    [Test]
+    public async Task BattleAfterBattleTest()
+    {
+        UnitDefinition attackerDefinition = TestHelpers.SimpleUnitDefinition("attacker", maxHitpoints: 100, initiative: 50, damage: 50);
+        UnitDefinition enemyDefinition = TestHelpers.SimpleUnitDefinition("enemy", maxHitpoints: 30, initiative: 30, damage: 5);
+        UnitDefinition ambusherDefinition = TestHelpers.SimpleUnitDefinition("ambusher", maxHitpoints: 80, initiative: 60, damage: 10);
+
+        GlobalVariables globals = new() { BattleInitiativeVariance = 0, BattleDamageVariance = 0 };
+        WorldMap map = TestHelpers.SimpleMap(2, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithGlobals(globals)
+            .WithDefinition(attackerDefinition)
+            .WithDefinition(enemyDefinition)
+            .WithDefinition(ambusherDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+
+        BattleState battleState = new BattleStateBuilder(engine.Definitions)
+            .Add(TestHelpers.SimpleBattleUnit(new BattleUnitId(1), null, attackerDefinition.Id, BattleSide.Attacker, hitpoints: 100))
+            .Add(TestHelpers.SimpleBattleUnit(new BattleUnitId(2), null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 30))
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+        BattleState followUpState = new BattleStateBuilder(engine.Definitions)
+            .Add(TestHelpers.SimpleBattleUnit(new BattleUnitId(1), null, ambusherDefinition.Id, BattleSide.Attacker, hitpoints: 80))
+            .Add(TestHelpers.SimpleBattleUnit(new BattleUnitId(2), null, attackerDefinition.Id, BattleSide.Defender, hitpoints: 100))
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+
+        EngineContext battleEngine = new(new RandomProvider(0), engine.Definitions, engine.UnitStats, GameScenarioProvider.Empty, globals);
+        await gameModel.RunAsync(() =>
+        {
+            gameModel.Session.StartBattle(new BattleSession(
+                battleEngine,
+                battleState,
+                NullBattleUnitUpgradeResolver.Instance,
+                _ =>
+                {
+                    gameModel.Session.StartBattle(new BattleSession(
+                        battleEngine,
+                        followUpState,
+                        NullBattleUnitUpgradeResolver.Instance,
+                        _ =>
+                        {
+                        },
+                        isAttackerAi: true,
+                        isDefenderAi: false,
+                        canAutoResolve: true,
+                        new WorldPosition(1, 0)));
+                },
+                isAttackerAi: false,
+                isDefenderAi: true,
+                canAutoResolve: true,
+                new WorldPosition(0, 0)));
+        });
+        BattleModel battle = Assert.NotNull(gameModel.ActiveBattle);
+
+        TestAssetProviderBuilder assetBuilder = new();
+        Sprite sprite = assetBuilder.CreateSprite(SKColors.Transparent, 80, 120);
+        Animation animation = assetBuilder.CreateAnimation(new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 0, OffsetY: 0, TriggerFrame: null, SecondTriggerFrame: null), [sprite]);
+        using TestAssetProvider assets = assetBuilder
+            .ResolveSprite(_ => sprite)
+            .ResolveAnimation(_ => animation)
+            .ResolveSound(_ => null)
+            .Build();
+
+        GameViewModel gameViewModel = new TestGameViewModelBuilder().WithAssets(assets).Build();
+        IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithSprite(new AssetSpriteKey.BattleCorpse(IsLarge: false, Variant: 0), new AssetSpriteMetadata(Width: 44, Height: 28, PixelWidth: 44, PixelHeight: 28, OffsetX: -22, OffsetY: -20, Additive: false))
+            .Build();
+        BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
+        gameViewModel.OpenScreen(viewModel);
+        await viewModel.CompleteTransitionAsync();
+
+        viewModel.AutoResolveCommand.Execute(null);
+
+        ConfirmPromptViewModel autoResolvePrompt = Assert.IsOfType<ConfirmPromptViewModel>(gameViewModel.TopScreen);
+        await autoResolvePrompt.ConfirmCommand.ExecuteAsync(null);
+
+        BattleModel followUpBattle = Assert.NotNull(gameModel.ActiveBattle);
+
+        Assert.That(followUpBattle, Is.Not.SameAs(battle));
+        Assert.That(followUpBattle.Position, Is.EqualTo(new WorldPosition(1, 0)));
+        Assert.That(battle.State.Outcome, Is.EqualTo(new BattleOutcome(BattleSide.Attacker)));
+        Assert.That(FormatGrid(viewModel.LeftGrid, 15.0), Is.EqualTo([
+            "unit 1 unit-face/attacker at 2,1 span 1 hitpoints 100/100 Alive current False ",
+            "unit 1 feedback Heal +1 XP"
+        ]));
+        Assert.That(FormatGrid(viewModel.RightGrid, 15.0), Is.EqualTo([
+            "unit 2 unit-face/enemy at 2,0 span 1 hitpoints 0/30 Dead current False "
+        ]));
+        Assert.That(viewModel.IsBattleOver, Is.True);
+        Assert.That(viewModel.ExitBattleCommand.CanExecute(null), Is.True);
+
+        viewModel.ExitBattleCommand.Execute(null);
+        await viewModel.CompleteTransitionAsync();
+
+        Assert.That(gameViewModel.TopScreen, Is.Null);
+        Assert.That(gameModel.ActiveBattle, Is.SameAs(followUpBattle));
+        Assert.That(gameModel.Snapshot.BattleState, Is.SameAs(followUpBattle.State));
+    }
+
+    [Test]
+    public async Task FlippedSidesTest()
+    {
+        UnitDefinition attackerDefinition = TestHelpers.SimpleUnitDefinition("attacker", maxHitpoints: 100, initiative: 50, damage: 50);
+        UnitDefinition enemyDefinition = TestHelpers.SimpleUnitDefinition("enemy", maxHitpoints: 30, initiative: 30, damage: 5);
+
+        GlobalVariables globals = new() { BattleInitiativeVariance = 0, BattleDamageVariance = 0 };
+        WorldMap map = TestHelpers.SimpleMap(1, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithGlobals(globals)
+            .WithDefinition(attackerDefinition)
+            .WithDefinition(enemyDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+
+        BattleUnitId attackerId = new(1);
+        BattleUnitId enemyId = new(2);
+
+        BattleUnit attacker = TestHelpers.SimpleBattleUnit(attackerId, null, attackerDefinition.Id, BattleSide.Attacker, hitpoints: 100);
+        BattleUnit enemy = TestHelpers.SimpleBattleUnit(enemyId, null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 30);
+
+        BattleState battleState = new BattleStateBuilder(engine.Definitions)
+            .Add(attacker)
+            .Add(enemy)
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+
+        EngineContext battleEngine = new(new RandomProvider(0), engine.Definitions, engine.UnitStats, GameScenarioProvider.Empty, globals);
+        await gameModel.RunAsync(() =>
+        {
+            gameModel.Session.StartBattle(new BattleSession(
+                battleEngine,
+                battleState,
+                NullBattleUnitUpgradeResolver.Instance,
+                _ =>
+                {
+                },
+                isAttackerAi: false,
+                isDefenderAi: false,
+                canAutoResolve: true,
+                new WorldPosition(0, 0)));
+        });
+        BattleModel battle = Assert.NotNull(gameModel.ActiveBattle);
+
+        TestAssetProviderBuilder assetBuilder = new();
+        Sprite sprite = assetBuilder.CreateSprite(SKColors.Transparent, 80, 120);
+        Animation animation = assetBuilder.CreateAnimation(new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 0, OffsetY: 0, TriggerFrame: null, SecondTriggerFrame: null), [sprite]);
+        using TestAssetProvider assets = assetBuilder
+            .ResolveSprite(_ => sprite)
+            .ResolveAnimation(_ => animation)
+            .ResolveSound(_ => null)
+            .Build();
+
+        GameViewModel gameViewModel = new TestGameViewModelBuilder()
+            .WithAssets(assets)
+            .WithSettings(GameSettings.Create(100, 100, false, 100, 5, 10, BattleSpeed.Normal, UiSize.Normal, true, MovementSpeed.Normal, null, null, BattlePosition.Right))
+            .Build();
+        IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .Build();
+        BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
+        await viewModel.CompleteTransitionAsync();
+
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
+            new BattleGridUnitViewModel(
+                enemyId,
+                new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
+                new AssetSpriteKey.UnitFace(enemyDefinition.Id),
+                facing: BattleSide.Attacker,
+                row: 2,
+                column: 1,
+                columnSpan: 1,
+                hitpoints: 30,
+                maxHitpoints: 30,
+                BattleUnitState.Presence.Alive,
+                isPendingUpgrade: false,
+                highLevelRank: 0,
+                isCurrent: false,
+                Theme.Battle.GridMarker.EnemyReachableColor,
+                feedback: [],
+                statuses: [],
+                hitpointsAnimation: AnimationRange.None)
+        ]));
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
+            new BattleGridUnitViewModel(
+                attackerId,
+                new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
+                new AssetSpriteKey.UnitFace(attackerDefinition.Id),
+                facing: BattleSide.Defender,
+                row: 2,
+                column: 0,
+                columnSpan: 1,
+                hitpoints: 100,
+                maxHitpoints: 100,
+                BattleUnitState.Presence.Alive,
+                isPendingUpgrade: false,
+                highLevelRank: 0,
+                isCurrent: true,
+                marker: null,
+                feedback: [],
+                statuses: [],
+                hitpointsAnimation: AnimationRange.None)
+        ]));
+        Assert.That(viewModel.LeftUnit, Is.Null);
+
+        BattleUnitCardViewModel attackerCard = Assert.NotNull(viewModel.RightUnit);
+
+        Assert.That(attackerCard.UnitId, Is.EqualTo(attackerId));
+    }
+
+    [Test]
+    public async Task SwitchSidesTest()
+    {
+        UnitDefinition attackerDefinition = TestHelpers.SimpleUnitDefinition("attacker", maxHitpoints: 100, initiative: 50, damage: 50);
+        UnitDefinition enemyDefinition = TestHelpers.SimpleUnitDefinition("enemy", maxHitpoints: 30, initiative: 30, damage: 5);
+
+        GlobalVariables globals = new() { BattleInitiativeVariance = 0, BattleDamageVariance = 0 };
+        WorldMap map = TestHelpers.SimpleMap(1, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithGlobals(globals)
+            .WithDefinition(attackerDefinition)
+            .WithDefinition(enemyDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+
+        BattleUnitId attackerId = new(1);
+        BattleUnitId enemyId = new(2);
+
+        BattleUnit attacker = TestHelpers.SimpleBattleUnit(attackerId, null, attackerDefinition.Id, BattleSide.Attacker, hitpoints: 100);
+        BattleUnit enemy = TestHelpers.SimpleBattleUnit(enemyId, null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 30);
+
+        BattleState battleState = new BattleStateBuilder(engine.Definitions)
+            .Add(attacker)
+            .Add(enemy)
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+
+        EngineContext battleEngine = new(new RandomProvider(0), engine.Definitions, engine.UnitStats, GameScenarioProvider.Empty, globals);
+        await gameModel.RunAsync(() =>
+        {
+            gameModel.Session.StartBattle(new BattleSession(
+                battleEngine,
+                battleState,
+                NullBattleUnitUpgradeResolver.Instance,
+                _ =>
+                {
+                },
+                isAttackerAi: false,
+                isDefenderAi: false,
+                canAutoResolve: true,
+                new WorldPosition(0, 0)));
+        });
+        BattleModel battle = Assert.NotNull(gameModel.ActiveBattle);
+
+        TestAssetProviderBuilder assetBuilder = new();
+        Sprite sprite = assetBuilder.CreateSprite(SKColors.Transparent, 80, 120);
+        Animation animation = assetBuilder.CreateAnimation(new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 0, OffsetY: 0, TriggerFrame: null, SecondTriggerFrame: null), [sprite]);
+        using TestAssetProvider assets = assetBuilder
+            .ResolveSprite(_ => sprite)
+            .ResolveAnimation(_ => animation)
+            .ResolveSound(_ => null)
+            .Build();
+
+        GameViewModel gameViewModel = new TestGameViewModelBuilder()
+            .WithAssets(assets)
+            .WithSettings(GameSettings.Create(100, 100, false, 100, 5, 10, BattleSpeed.Normal, UiSize.Normal, true, MovementSpeed.Normal, null, null, BattlePosition.Left))
+            .Build();
+        IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .Build();
+        BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
+        await viewModel.CompleteTransitionAsync();
+        viewModel.SwitchSidesCommand.Execute(null);
+
+        Assert.That(gameViewModel.Settings, Is.EqualTo(GameSettings.Create(100, 100, false, 100, 5, 10, BattleSpeed.Normal, UiSize.Normal, true, MovementSpeed.Normal, null, null, BattlePosition.Right)));
+
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
+            new BattleGridUnitViewModel(
+                enemyId,
+                new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
+                new AssetSpriteKey.UnitFace(enemyDefinition.Id),
+                facing: BattleSide.Attacker,
+                row: 2,
+                column: 1,
+                columnSpan: 1,
+                hitpoints: 30,
+                maxHitpoints: 30,
+                BattleUnitState.Presence.Alive,
+                isPendingUpgrade: false,
+                highLevelRank: 0,
+                isCurrent: false,
+                Theme.Battle.GridMarker.EnemyReachableColor,
+                feedback: [],
+                statuses: [],
+                hitpointsAnimation: AnimationRange.None)
+        ]));
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
+            new BattleGridUnitViewModel(
+                attackerId,
+                new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
+                new AssetSpriteKey.UnitFace(attackerDefinition.Id),
+                facing: BattleSide.Defender,
+                row: 2,
+                column: 0,
+                columnSpan: 1,
+                hitpoints: 100,
+                maxHitpoints: 100,
+                BattleUnitState.Presence.Alive,
+                isPendingUpgrade: false,
+                highLevelRank: 0,
+                isCurrent: true,
+                marker: null,
+                feedback: [],
+                statuses: [],
+                hitpointsAnimation: AnimationRange.None)
+        ]));
+        Assert.That(viewModel.LeftUnit, Is.Null);
+
+        BattleUnitCardViewModel attackerCard = Assert.NotNull(viewModel.RightUnit);
+
+        Assert.That(attackerCard.UnitId, Is.EqualTo(attackerId));
+
+        BattleSideSwitchState sideSwitch = Assert.NotNull(viewModel.SideSwitchState);
+
+        Assert.That(sideSwitch.Position, Is.EqualTo(BattlePosition.Right));
+
+        await viewModel.CompleteSideSwitchAsync();
+
+        Assert.That(viewModel.SideSwitchState, Is.Null);
+    }
+
+    [Test]
+    public async Task DefenderSideTest()
+    {
+        UnitDefinition attackerDefinition = TestHelpers.SimpleUnitDefinition("attacker", maxHitpoints: 100, initiative: 50, damage: 50);
+        UnitDefinition enemyDefinition = TestHelpers.SimpleUnitDefinition("enemy", maxHitpoints: 30, initiative: 60, damage: 5);
+
+        GlobalVariables globals = new() { BattleInitiativeVariance = 0, BattleDamageVariance = 0 };
+        WorldMap map = TestHelpers.SimpleMap(1, 1);
+        WorldPlayer player = TestHelpers.SimplePlayer(new WorldPlayerId(1), WorldRace.Human, map);
+
+        (GameSession session, IEngineContext engine) = new TestWorldEngineBuilder()
+            .WithMap(map)
+            .WithGlobals(globals)
+            .WithDefinition(attackerDefinition)
+            .WithDefinition(enemyDefinition)
+            .WithDefinition(TestHelpers.SimpleLord(player.LordId, player.Race, LordCategory.Warrior))
+            .WithPlayer(player)
+            .BuildSession();
+
+        GameModel gameModel = new(session, TestGameTextProvider.Instance, NullLog.Instance, SynchronousTaskScheduler.Instance);
+
+        BattleUnitId attackerId = new(1);
+        BattleUnitId enemyId = new(2);
+
+        BattleUnit attacker = TestHelpers.SimpleBattleUnit(attackerId, null, attackerDefinition.Id, BattleSide.Attacker, hitpoints: 100);
+        BattleUnit enemy = TestHelpers.SimpleBattleUnit(enemyId, null, enemyDefinition.Id, BattleSide.Defender, hitpoints: 30);
+
+        BattleState battleState = new BattleStateBuilder(engine.Definitions)
+            .Add(attacker)
+            .Add(enemy)
+            .Build(BattleModifiers.None, TestHelpers.SimpleBattleInfo());
+
+        EngineContext battleEngine = new(new RandomProvider(0), engine.Definitions, engine.UnitStats, GameScenarioProvider.Empty, globals);
+        await gameModel.RunAsync(() =>
+        {
+            gameModel.Session.StartBattle(new BattleSession(
+                battleEngine,
+                battleState,
+                NullBattleUnitUpgradeResolver.Instance,
+                _ =>
+                {
+                },
+                isAttackerAi: true,
+                isDefenderAi: false,
+                canAutoResolve: true,
+                new WorldPosition(0, 0)));
+        });
+        BattleModel battle = Assert.NotNull(gameModel.ActiveBattle);
+
+        TestAssetProviderBuilder assetBuilder = new();
+        Sprite sprite = assetBuilder.CreateSprite(SKColors.Transparent, 80, 120);
+        Animation animation = assetBuilder.CreateAnimation(new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 0, OffsetY: 0, TriggerFrame: null, SecondTriggerFrame: null), [sprite]);
+        using TestAssetProvider assets = assetBuilder
+            .ResolveSprite(_ => sprite)
+            .ResolveAnimation(_ => animation)
+            .ResolveSound(_ => null)
+            .Build();
+
+        GameViewModel gameViewModel = new TestGameViewModelBuilder()
+            .WithAssets(assets)
+            .WithSettings(GameSettings.Create(100, 100, false, 100, 5, 10, BattleSpeed.Normal, UiSize.Normal, true, MovementSpeed.Normal, null, null, BattlePosition.Left))
+            .Build();
+        IAssetMetadataProvider assetMetadata = new TestMetadataProviderBuilder()
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("attacker"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .WithAnimation(new AssetAnimationKey.BattleUnit(new UnitDefinitionId("enemy"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Attacker), new AssetAnimationMetadata(FrameCount: 1, Width: 80, Height: 120, OffsetX: 375, OffsetY: 420, TriggerFrame: null, SecondTriggerFrame: null))
+            .Build();
+        BattleScreenViewModel viewModel = new(gameModel, battle, gameViewModel, assetMetadata, NullAssetPreloader.Instance, new RandomProvider(0));
+        await viewModel.CompleteTransitionAsync();
+
+        Assert.That(viewModel.LeftGrid.Units, Is.EqualTo([
+            new BattleGridUnitViewModel(
+                enemyId,
+                new BattleGridTile(BattleSide.Defender, GridPosition.FrontBottom),
+                new AssetSpriteKey.UnitFace(enemyDefinition.Id),
+                facing: BattleSide.Attacker,
+                row: 2,
+                column: 1,
+                columnSpan: 1,
+                hitpoints: 30,
+                maxHitpoints: 30,
+                BattleUnitState.Presence.Alive,
+                isPendingUpgrade: false,
+                highLevelRank: 0,
+                isCurrent: true,
+                marker: null,
+                feedback: [],
+                statuses: [],
+                hitpointsAnimation: AnimationRange.None)
+        ]));
+        Assert.That(viewModel.RightGrid.Units, Is.EqualTo([
+            new BattleGridUnitViewModel(
+                attackerId,
+                new BattleGridTile(BattleSide.Attacker, GridPosition.FrontBottom),
+                new AssetSpriteKey.UnitFace(attackerDefinition.Id),
+                facing: BattleSide.Defender,
+                row: 2,
+                column: 0,
+                columnSpan: 1,
+                hitpoints: 100,
+                maxHitpoints: 100,
+                BattleUnitState.Presence.Alive,
+                isPendingUpgrade: false,
+                highLevelRank: 0,
+                isCurrent: false,
+                Theme.Battle.GridMarker.EnemyReachableColor,
+                feedback: [],
+                statuses: [],
+                hitpointsAnimation: AnimationRange.None)
+        ]));
+        Assert.That(viewModel.RightUnit, Is.Null);
+
+        BattleUnitCardViewModel enemyCard = Assert.NotNull(viewModel.LeftUnit);
+
+        Assert.That(enemyCard.UnitId, Is.EqualTo(enemyId));
     }
 }

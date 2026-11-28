@@ -48,7 +48,7 @@ public sealed class EncodingMapTests
 
         foreach (Type type in GetKeyTypes(baseType))
         {
-            AssetKey key = (AssetKey)RuntimeHelpers.GetUninitializedObject(type);
+            AssetImageKey key = (AssetImageKey)RuntimeHelpers.GetUninitializedObject(type);
 
             rows.Add($"{GetName(type, baseType)}: {EncodingMap.GetEncoding(key)}");
         }
@@ -67,6 +67,7 @@ public sealed class EncodingMapTests
             "BattleCorpse: Palette",
             "BuildingIcon: Palette",
             "CapitalBackground: None",
+            "CapitalBackgroundV2: None",
             "CapitalImage: None",
             "CityImage: None",
             "CityShield: Palette",
@@ -108,6 +109,7 @@ public sealed class EncodingMapTests
             "BattleUnit: Lossy",
             "BattleUnitAura: Lossy",
             "BattleUnitShadow: Palette",
+            "BriefingVideo: Lossy",
             "Capital: Palette",
             "CapitalBackgroundOverlay: None",
             "CapitalBuilding: None",

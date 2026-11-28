@@ -6,11 +6,10 @@ namespace Gallean.Client;
 
 internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDragDropProvider, IDragDropHost
 {
-    private readonly ManagementScreenViewModel screen;
     private readonly WorldSiteId siteId;
     private readonly WorldStackId stackId;
     private ItemDefinitionId? selectedPurchaseItemId;
-    private WorldItemId? selectedSellItemId;
+    private MerchantSellItemReference? selectedSellItem;
 
     public MerchantTabViewModel(
         GameModel gameModel,
@@ -20,7 +19,7 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         WorldStackId stackId)
         : base(gameModel, gameViewModel)
     {
-        this.screen = screen;
+        Screen = screen;
         this.siteId = siteId;
         this.stackId = stackId;
 
@@ -28,9 +27,10 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
 
         RefreshView();
 
-        RegisterSnapshotGatedCommands(TradeCommand);
+        RegisterSnapshotGatedCommands(TradeCommand, SellAllCommand, SellValuablesCommand);
     }
 
+    public ManagementScreenViewModel Screen { get; }
     public override string TabHeader => Tr("Merchant");
     public override AssetSpriteKey.SiteImage SiteImageKey { get; } = new(AssetAnimationKey.SiteType.Merchant);
 
@@ -69,7 +69,7 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         else
         {
             selectedPurchaseItemId = item.ItemId;
-            selectedSellItemId = null;
+            selectedSellItem = null;
         }
 
         RefreshView();
@@ -82,13 +82,13 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
             return;
         }
 
-        if (selectedSellItemId == item.ItemId)
+        if (selectedSellItem == item.Reference)
         {
-            selectedSellItemId = null;
+            selectedSellItem = null;
         }
         else
         {
-            selectedSellItemId = item.ItemId;
+            selectedSellItem = item.Reference;
             selectedPurchaseItemId = null;
         }
 
@@ -102,9 +102,9 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         {
             await BuyAsync(purchaseItemId);
         }
-        else if (selectedSellItemId is { } sellItemId)
+        else if (selectedSellItem is { } sellItem)
         {
-            await SellAsync(sellItemId);
+            await SellAsync(sellItem);
         }
     }
 
@@ -118,6 +118,56 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         return Offer is { Status.IsAvailable: true };
     }
 
+    [RelayCommand(CanExecute = nameof(CanSellAll))]
+    private void SellAll()
+    {
+        WorldResourceSet value = GetValue(EnumerateSellableItems());
+
+        Game.OpenScreen(new ConfirmPromptViewModel(
+            TrSpans("Sell all items"),
+            TrSpans("The merchant offers {0:*} for {1:b}.", WorldResourceFormatter.Format(value), Tr("all your items")),
+            Tr("Sell all"),
+            ConfirmPromptType.Danger,
+            () => SellItemsAsync(EnumerateSellableItems())));
+    }
+
+    private bool CanSellAll()
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        List<WorldGetMerchantInfoCommand.SellItem> sellItems = [.. EnumerateSellableItems()];
+
+        return sellItems.Count > 0;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSellValuables))]
+    private void SellValuables()
+    {
+        WorldResourceSet value = GetValue(EnumerateSellableValuables());
+
+        Game.OpenScreen(new ConfirmPromptViewModel(
+            TrSpans("Sell all valuables"),
+            TrSpans("The merchant offers {0:*} for {1:b}.", WorldResourceFormatter.Format(value), Tr("all your valuables")),
+            Tr("Sell"),
+            ConfirmPromptType.Success,
+            () => SellItemsAsync(EnumerateSellableValuables())));
+    }
+
+    private bool CanSellValuables()
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        List<WorldGetMerchantInfoCommand.SellItem> sellItems = [.. EnumerateSellableValuables()];
+
+        return sellItems.Count > 0;
+    }
+
     async Task IDragDropProvider.DropAsync(IDragSourceReference source, IDragTargetReference target)
     {
         switch (source, target)
@@ -127,7 +177,7 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
                 break;
 
             case (MerchantSellItemReference sellItem, DropZoneReference zone) when zone.Zone == SellZone:
-                await SellAsync(sellItem.ItemId);
+                await SellAsync(sellItem);
                 break;
         }
     }
@@ -147,13 +197,26 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         RefreshView();
     }
 
-    private async Task SellAsync(WorldItemId itemId)
+    private async Task SellAsync(MerchantSellItemReference reference)
     {
-        if (await TryDispatchWorldActionAsync(new WorldSellItemCommand(stackId, siteId, itemId)))
+        WorldGetMerchantInfoCommand.SellItem? sellItem = FindSellItem(ResolveMerchantInfo(), reference);
+
+        if (sellItem is not null && await TryDispatchWorldActionAsync(new WorldSellItemCommand(stackId, siteId, sellItem.Item.Id)))
         {
-            selectedSellItemId = null;
+            Game.PlaySound(new AssetSoundKey.SitePurchase());
         }
 
+        RefreshView();
+    }
+
+    private async Task SellItemsAsync(IEnumerable<WorldGetMerchantInfoCommand.SellItem> sellItems)
+    {
+        foreach (WorldGetMerchantInfoCommand.SellItem sellItem in sellItems)
+        {
+            await TryDispatchWorldActionAsync(new WorldSellItemCommand(stackId, siteId, sellItem.Item.Id));
+        }
+
+        Game.PlaySound(new AssetSoundKey.SitePurchase());
         RefreshView();
     }
 
@@ -166,28 +229,28 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
     {
         if (WorldState.Sites.GetValueOrDefault(siteId) is not WorldMerchantSite site)
         {
-            screen.Close();
+            Screen.Close();
             return;
         }
 
         if (!WorldState.Stacks.TryGetValue(stackId, out WorldStack? stack) ||
             stack.OwnerId != ViewPlayerId ||
-            stack.Position != site.Entrance)
+            !site.IsEntranceAt(stack.Position))
         {
-            screen.Close();
+            Screen.Close();
             return;
         }
 
         WorldGetMerchantInfoCommand.Result info = ResolveMerchantInfo();
 
-        if (selectedPurchaseItemId is { } purchaseItemId && FindPurchaseItem(info, purchaseItemId) is null)
+        if (FindPurchaseItem(info, selectedPurchaseItemId) is null)
         {
             selectedPurchaseItemId = null;
         }
 
-        if (selectedSellItemId is { } sellItemId && FindSellItem(info, sellItemId) is null)
+        if (FindSellItem(info, selectedSellItem) is null)
         {
-            selectedSellItemId = null;
+            selectedSellItem = null;
         }
 
         SiteTitle = GameModel.Texts.GetScenarioText(site.TitleTextId);
@@ -201,6 +264,8 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         UpdateSellZone(info, DragDrop.Dragged);
 
         TradeCommand.NotifyCanExecuteChanged();
+        SellAllCommand.NotifyCanExecuteChanged();
+        SellValuablesCommand.NotifyCanExecuteChanged();
     }
 
     private WorldGetMerchantInfoCommand.Result ResolveMerchantInfo()
@@ -218,9 +283,85 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
         }
     }
 
+    private IEnumerable<WorldGetMerchantInfoCommand.SellItem> EnumerateSellableItems()
+    {
+        WorldGetMerchantInfoCommand.Result info = ResolveMerchantInfo();
+
+        foreach (WorldGetMerchantInfoCommand.SellItem sellItem in info.SellItems)
+        {
+            if (CanSell(sellItem.Item))
+            {
+                yield return sellItem;
+            }
+        }
+    }
+
+    private IEnumerable<WorldGetMerchantInfoCommand.SellItem> EnumerateSellableValuables()
+    {
+        WorldGetMerchantInfoCommand.Result info = ResolveMerchantInfo();
+
+        foreach (WorldGetMerchantInfoCommand.SellItem sellItem in info.SellItems)
+        {
+            if (IsValuable(sellItem.Item) && CanSell(sellItem.Item))
+            {
+                yield return sellItem;
+            }
+        }
+    }
+
+    private bool CanSell(WorldItem item)
+    {
+        WorldSellItemCommand command = new(stackId, siteId, item.Id);
+        WorldCommandResult commandResult = GameModel.World.DryRunCommand(command);
+
+        return !commandResult.Failed;
+    }
+
+    private bool IsValuable(WorldItem item)
+    {
+        ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
+
+        return definition.Category switch
+        {
+            ItemCategory.Armor => false,
+            ItemCategory.Jewel => false,
+            ItemCategory.Weapon => false,
+            ItemCategory.Banner => false,
+            ItemCategory.PotionTemporaryBoost => false,
+            ItemCategory.PotionHeal => false,
+            ItemCategory.PotionRevive => false,
+            ItemCategory.PotionPermanentBoost => false,
+            ItemCategory.Scroll => false,
+            ItemCategory.Wand => false,
+            ItemCategory.Valuable => true,
+            ItemCategory.Orb => false,
+            ItemCategory.Talisman => false,
+            ItemCategory.TravelItem => false,
+            ItemCategory.Special => false
+        };
+    }
+
+    private static WorldResourceSet GetValue(IEnumerable<WorldGetMerchantInfoCommand.SellItem> sellItems)
+    {
+        WorldResourceSet value = WorldResourceSet.Empty;
+
+        foreach (WorldGetMerchantInfoCommand.SellItem sellItem in sellItems)
+        {
+            value = new WorldResourceSet(
+                value.Gold + sellItem.Value.Gold,
+                value.DeathMana + sellItem.Value.DeathMana,
+                value.RuneMana + sellItem.Value.RuneMana,
+                value.LifeMana + sellItem.Value.LifeMana,
+                value.InfernalMana + sellItem.Value.InfernalMana,
+                value.GroveMana + sellItem.Value.GroveMana);
+        }
+
+        return value;
+    }
+
     private static WorldGetMerchantInfoCommand.PurchaseItem? FindPurchaseItem(
         WorldGetMerchantInfoCommand.Result info,
-        ItemDefinitionId itemId)
+        ItemDefinitionId? itemId)
     {
         foreach (WorldGetMerchantInfoCommand.PurchaseItem purchaseItem in info.PurchaseItems)
         {
@@ -235,17 +376,19 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
 
     private static WorldGetMerchantInfoCommand.SellItem? FindSellItem(
         WorldGetMerchantInfoCommand.Result info,
-        WorldItemId itemId)
+        MerchantSellItemReference? reference)
     {
+        WorldGetMerchantInfoCommand.SellItem? result = null;
+
         foreach (WorldGetMerchantInfoCommand.SellItem sellItem in info.SellItems)
         {
-            if (sellItem.Item.Id == itemId)
+            if (new MerchantSellItemReference(sellItem.Item.DefinitionId, sellItem.Item.Charges) == reference)
             {
-                return sellItem;
+                result = sellItem;
             }
         }
 
-        return null;
+        return result;
     }
 
     private string? FormatSellUnavailability(WorldItem item)
@@ -278,8 +421,9 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
     {
         WorldResourceSet resources = WorldState.Players[ViewPlayerId].Resources;
         List<MerchantPurchaseItemViewModel> result = [];
+        IEnumerable<WorldGetMerchantInfoCommand.PurchaseItem> purchaseItems = info.PurchaseItems.OrderBy(purchaseItem => purchaseItem.Cost, OfferPriceComparer.Descending);
 
-        foreach (WorldGetMerchantInfoCommand.PurchaseItem purchaseItem in info.PurchaseItems)
+        foreach (WorldGetMerchantInfoCommand.PurchaseItem purchaseItem in purchaseItems)
         {
             string name = ItemFormatter.FormatName(GameModel.Definitions, GameModel.Texts, purchaseItem.ItemId, charges: null);
             string description = ItemFormatter.FormatDescription(GameModel.Definitions, GameModel.Texts, purchaseItem.ItemId);
@@ -326,35 +470,47 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
     {
         WorldResourceSet resources = WorldState.Players[ViewPlayerId].Resources;
         List<MerchantSellItemViewModel> result = [];
+        IEnumerable<WorldGetMerchantInfoCommand.SellItem> sellItems = info.SellItems.OrderBy(sellItem => sellItem.Value, OfferPriceComparer.Descending);
 
-        foreach (WorldGetMerchantInfoCommand.SellItem sellItem in info.SellItems)
+        foreach (ItemGroup group in ItemGroup.Build([.. sellItems.Select(sellItem => sellItem.Item)]))
         {
-            WorldItem worldItem = sellItem.Item;
-            string name = ItemFormatter.FormatName(GameModel.Definitions, GameModel.Texts, worldItem.DefinitionId, worldItem.Charges);
-            string description = ItemFormatter.FormatDescription(GameModel.Definitions, GameModel.Texts, worldItem.DefinitionId);
-            AssetSpriteKey.ItemIcon icon = ItemIconResolver.Resolve(GameModel.Definitions, worldItem.DefinitionId);
+            MerchantSellItemReference reference = new(group.DefinitionId, group.Charges);
+            WorldGetMerchantInfoCommand.SellItem? sellItem = FindSellItem(info, reference);
 
-            ItemDetailsViewModel details = ItemDetailsViewModel.Create(
-                worldItem.DefinitionId,
-                worldItem.Charges,
-                resources,
-                GameModel.Definitions,
-                GameModel.Texts);
-
-            MerchantSellItemViewModel item = new(
-                this,
-                worldItem.Id,
-                icon,
-                name,
-                description,
-                sellItem.Value,
-                FormatSellUnavailability(worldItem),
-                details)
+            if (sellItem is not null)
             {
-                IsSelected = selectedSellItemId == worldItem.Id
-            };
+                WorldItem worldItem = sellItem.Item;
+                string name = ItemFormatter.FormatName(GameModel.Definitions, GameModel.Texts, worldItem.DefinitionId, worldItem.Charges);
+                string description = ItemFormatter.FormatDescription(GameModel.Definitions, GameModel.Texts, worldItem.DefinitionId);
+                AssetSpriteKey.ItemIcon icon = ItemIconResolver.Resolve(GameModel.Definitions, worldItem.DefinitionId);
+                ItemDefinition definition = GameModel.Definitions.GetItem(worldItem.DefinitionId);
+                InventoryItemType itemType = InventoryItemTypeResolver.Resolve(definition.Category);
 
-            result.Add(item);
+                ItemDetailsViewModel details = ItemDetailsViewModel.Create(
+                    worldItem.DefinitionId,
+                    worldItem.Charges,
+                    resources,
+                    GameModel.Definitions,
+                    GameModel.Texts);
+
+                MerchantSellItemViewModel item = new(
+                    this,
+                    reference.ItemId,
+                    reference.Charges,
+                    group.Items.Length,
+                    itemType,
+                    icon,
+                    name,
+                    description,
+                    sellItem.Value,
+                    FormatSellUnavailability(worldItem),
+                    details)
+                {
+                    IsSelected = selectedSellItem == reference
+                };
+
+                result.Add(item);
+            }
         }
 
         return result;
@@ -363,27 +519,29 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
     private SiteOfferViewModel? BuildOffer(WorldGetMerchantInfoCommand.Result info)
     {
         WorldResourceSet resources = WorldState.Players[ViewPlayerId].Resources;
+        WorldGetMerchantInfoCommand.PurchaseItem? purchaseItem = FindPurchaseItem(info, selectedPurchaseItemId);
+        WorldGetMerchantInfoCommand.SellItem? sellItem = FindSellItem(info, selectedSellItem);
 
-        if (selectedPurchaseItemId is { } purchaseItemId && FindPurchaseItem(info, purchaseItemId) is { } purchaseItem)
+        if (purchaseItem is not null)
         {
             ItemDetailsViewModel details = ItemDetailsViewModel.Create(
-                purchaseItemId,
+                purchaseItem.ItemId,
                 charges: null,
                 resources,
                 GameModel.Definitions,
                 GameModel.Texts);
 
             return new SiteOfferViewModel(
-                new IconViewModel.Item(ItemIconResolver.Resolve(GameModel.Definitions, purchaseItemId)),
+                new IconViewModel.Item(ItemIconResolver.Resolve(GameModel.Definitions, purchaseItem.ItemId)),
                 details,
-                ItemFormatter.FormatName(GameModel.Definitions, GameModel.Texts, purchaseItemId, charges: null),
+                ItemFormatter.FormatName(GameModel.Definitions, GameModel.Texts, purchaseItem.ItemId, charges: null),
                 TrSpans("In stock: {0:*}", purchaseItem.Count),
-                ItemFormatter.FormatDescription(GameModel.Definitions, GameModel.Texts, purchaseItemId),
+                ItemFormatter.FormatDescription(GameModel.Definitions, GameModel.Texts, purchaseItem.ItemId),
                 Tr("Buy"),
                 new OfferStatusViewModel(new OfferPriceViewModel(purchaseItem.Cost, resources), FormatPurchaseUnavailability(purchaseItem)),
                 TradeCommand);
         }
-        else if (selectedSellItemId is { } sellItemId && FindSellItem(info, sellItemId) is { } sellItem)
+        else if (sellItem is not null)
         {
             WorldItem worldItem = sellItem.Item;
 
@@ -437,7 +595,7 @@ internal sealed partial class MerchantTabViewModel : ManagementTabViewModel, IDr
 
         if (dragged is MerchantSellItemReference reference)
         {
-            sellItem = FindSellItem(info, reference.ItemId);
+            sellItem = FindSellItem(info, reference);
         }
 
         if (sellItem is not null)

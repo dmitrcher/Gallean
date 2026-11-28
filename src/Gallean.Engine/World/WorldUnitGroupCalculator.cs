@@ -134,50 +134,94 @@ internal static class WorldUnitGroupCalculator
         [NotNullWhen(true)] out WorldFortification? city,
         [NotNullWhen(false)] out WorldCommandError? error)
     {
+        return group switch
+        {
+            WorldUnitGroup.Stack stack => TryGetStackCity(state, stack.StackId, out city, out error),
+            WorldUnitGroup.Fortification fortification => TryGetGarrisonCity(state, fortification.FortificationId, out city, out error)
+        };
+    }
+
+    public static UnitGrid<WorldUnit> GetUnits(WorldState state, WorldUnitGroup group)
+    {
+        return group switch
+        {
+            WorldUnitGroup.Stack data => state.Stacks[data.StackId].Units,
+            WorldUnitGroup.Fortification data => state.Fortifications[data.FortificationId].Garrison
+        };
+    }
+
+    public static LeaderEquipment GetEquipment(WorldState state, WorldUnitGroup group)
+    {
+        return group switch
+        {
+            WorldUnitGroup.Stack data => state.Stacks[data.StackId].Equipment,
+            WorldUnitGroup.Fortification => LeaderEquipment.Empty
+        };
+    }
+
+    public static WorldPlayerId? GetOwner(WorldState state, WorldUnitGroup group)
+    {
+        return group switch
+        {
+            WorldUnitGroup.Stack data => state.Stacks[data.StackId].OwnerId,
+            WorldUnitGroup.Fortification data => FortificationCalculator.GetOwner(state.Fortifications[data.FortificationId])
+        };
+    }
+
+    public static WorldInventory GetInventory(WorldState state, WorldUnitGroup group)
+    {
+        return group switch
+        {
+            WorldUnitGroup.Stack data => state.Stacks[data.StackId].Inventory,
+            WorldUnitGroup.Fortification data => state.Fortifications[data.FortificationId].Inventory
+        };
+    }
+
+    public static WorldState WithUnits(WorldState state, WorldUnitGroup group, UnitGrid<WorldUnit> units)
+    {
+        return group switch
+        {
+            WorldUnitGroup.Stack stack => WithStackUnits(state, stack.StackId, units),
+            WorldUnitGroup.Fortification fortification => WithGarrison(state, fortification.FortificationId, units)
+        };
+    }
+
+    public static WorldState WithInventory(WorldState state, WorldUnitGroup group, WorldInventory inventory)
+    {
+        return group switch
+        {
+            WorldUnitGroup.Stack stack => WithStackInventory(state, stack.StackId, inventory),
+            WorldUnitGroup.Fortification fortification => WithFortificationInventory(state, fortification.FortificationId, inventory)
+        };
+    }
+
+    private static bool TryGetStackCity(
+        WorldState state,
+        WorldStackId stackId,
+        [NotNullWhen(true)] out WorldFortification? city,
+        [NotNullWhen(false)] out WorldCommandError? error)
+    {
         city = null;
 
-        WorldFortification? fortification;
-
-        if (group is WorldUnitGroup.Stack stackGroup)
+        if (!WorldCommandHelpers.TryGetCurrentPlayerStack(state, stackId, out WorldStack? stack))
         {
-            if (!WorldCommandHelpers.TryGetCurrentPlayerStack(state, stackGroup.StackId, out WorldStack? stack))
-            {
-                error = WorldCommandError.StackNotFound;
-                return false;
-            }
-
-            WorldPlan plan = WorldPlan.For(state);
-            fortification = plan.GetFortificationAt(stack.Position);
-
-            if (fortification is not (WorldCity or WorldCapital))
-            {
-                error = WorldCommandError.StackNotInCity;
-                return false;
-            }
-
-            if (FortificationCalculator.GetOwner(fortification) != stack.OwnerId)
-            {
-                error = WorldCommandError.StackNotInCity;
-                return false;
-            }
+            error = WorldCommandError.StackNotFound;
+            return false;
         }
-        else if (group is WorldUnitGroup.Fortification fortificationGroup)
-        {
-            if (!WorldCommandHelpers.TryGetCurrentPlayerFortification(state, fortificationGroup.FortificationId, out fortification))
-            {
-                error = WorldCommandError.GarrisonNotFound;
-                return false;
-            }
 
-            if (fortification is not (WorldCity or WorldCapital))
-            {
-                error = WorldCommandError.GarrisonNotFound;
-                return false;
-            }
-        }
-        else
+        WorldPlan plan = WorldPlan.For(state);
+        WorldFortification? fortification = plan.GetFortificationAt(stack.Position);
+
+        if (fortification is not (WorldCity or WorldCapital))
         {
-            throw new ArgumentOutOfRangeException(nameof(group), group, null);
+            error = WorldCommandError.StackNotInCity;
+            return false;
+        }
+
+        if (FortificationCalculator.GetOwner(fortification) != stack.OwnerId)
+        {
+            error = WorldCommandError.StackNotInCity;
+            return false;
         }
 
         if (FortificationCalculator.IsRioting(fortification))
@@ -192,78 +236,64 @@ internal static class WorldUnitGroupCalculator
         return true;
     }
 
-    public static UnitGrid<WorldUnit> GetUnits(WorldState state, WorldUnitGroup group)
+    private static bool TryGetGarrisonCity(
+        WorldState state,
+        WorldFortificationId fortificationId,
+        [NotNullWhen(true)] out WorldFortification? city,
+        [NotNullWhen(false)] out WorldCommandError? error)
     {
-        return group switch
+        city = null;
+
+        if (!WorldCommandHelpers.TryGetCurrentPlayerFortification(state, fortificationId, out WorldFortification? fortification))
         {
-            WorldUnitGroup.Stack data => state.Stacks[data.StackId].Units,
-            WorldUnitGroup.Fortification data => state.Fortifications[data.FortificationId].Garrison,
-            _ => throw new ArgumentOutOfRangeException(nameof(group), group, null)
-        };
-    }
-
-    public static LeaderEquipment GetEquipment(WorldState state, WorldUnitGroup group)
-    {
-        return group switch
-        {
-            WorldUnitGroup.Stack data => state.Stacks[data.StackId].Equipment,
-            WorldUnitGroup.Fortification => LeaderEquipment.Empty,
-            _ => throw new ArgumentOutOfRangeException(nameof(group), group, null)
-        };
-    }
-
-    public static WorldPlayerId? GetOwner(WorldState state, WorldUnitGroup group)
-    {
-        return group switch
-        {
-            WorldUnitGroup.Stack data => state.Stacks[data.StackId].OwnerId,
-            WorldUnitGroup.Fortification data => FortificationCalculator.GetOwner(state.Fortifications[data.FortificationId]),
-            _ => throw new ArgumentOutOfRangeException(nameof(group), group, null)
-        };
-    }
-
-    public static WorldInventory GetInventory(WorldState state, WorldUnitGroup group)
-    {
-        return group switch
-        {
-            WorldUnitGroup.Stack data => state.Stacks[data.StackId].Inventory,
-            WorldUnitGroup.Fortification data => state.Fortifications[data.FortificationId].Inventory,
-            _ => throw new ArgumentOutOfRangeException(nameof(group), group, null)
-        };
-    }
-
-    public static WorldState WithUnits(WorldState state, WorldUnitGroup group, UnitGrid<WorldUnit> units)
-    {
-        switch (group)
-        {
-            case WorldUnitGroup.Stack stackGroup:
-                WorldStack stack = state.Stacks[stackGroup.StackId];
-                return state with { Stacks = state.Stacks.SetItem(stack.Id, stack with { Units = units }) };
-
-            case WorldUnitGroup.Fortification fortificationGroup:
-                WorldFortification fortification = state.Fortifications[fortificationGroup.FortificationId];
-                return state with { Fortifications = state.Fortifications.SetItem(fortification.Id, fortification with { Garrison = units }) };
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(group), group, null);
+            error = WorldCommandError.GarrisonNotFound;
+            return false;
         }
+
+        if (fortification is not (WorldCity or WorldCapital))
+        {
+            error = WorldCommandError.GarrisonNotFound;
+            return false;
+        }
+
+        if (FortificationCalculator.IsRioting(fortification))
+        {
+            error = WorldCommandError.CityRioting;
+            return false;
+        }
+
+        city = fortification;
+        error = null;
+
+        return true;
     }
 
-    public static WorldState WithInventory(WorldState state, WorldUnitGroup group, WorldInventory inventory)
+    private static WorldState WithStackUnits(WorldState state, WorldStackId stackId, UnitGrid<WorldUnit> units)
     {
-        switch (group)
-        {
-            case WorldUnitGroup.Stack stackGroup:
-                WorldStack stack = state.Stacks[stackGroup.StackId];
-                return state with { Stacks = state.Stacks.SetItem(stack.Id, stack with { Inventory = inventory }) };
+        WorldStack stack = state.Stacks[stackId];
 
-            case WorldUnitGroup.Fortification fortificationGroup:
-                WorldFortification fortification = state.Fortifications[fortificationGroup.FortificationId];
-                return state with { Fortifications = state.Fortifications.SetItem(fortification.Id, fortification with { Inventory = inventory }) };
+        return state with { Stacks = state.Stacks.SetItem(stack.Id, stack with { Units = units }) };
+    }
 
-            default:
-                throw new ArgumentOutOfRangeException(nameof(group), group, null);
-        }
+    private static WorldState WithGarrison(WorldState state, WorldFortificationId fortificationId, UnitGrid<WorldUnit> units)
+    {
+        WorldFortification fortification = state.Fortifications[fortificationId];
+
+        return state with { Fortifications = state.Fortifications.SetItem(fortification.Id, fortification with { Garrison = units }) };
+    }
+
+    private static WorldState WithStackInventory(WorldState state, WorldStackId stackId, WorldInventory inventory)
+    {
+        WorldStack stack = state.Stacks[stackId];
+
+        return state with { Stacks = state.Stacks.SetItem(stack.Id, stack with { Inventory = inventory }) };
+    }
+
+    private static WorldState WithFortificationInventory(WorldState state, WorldFortificationId fortificationId, WorldInventory inventory)
+    {
+        WorldFortification fortification = state.Fortifications[fortificationId];
+
+        return state with { Fortifications = state.Fortifications.SetItem(fortification.Id, fortification with { Inventory = inventory }) };
     }
 
     private static ImmutableArray<UnitPlacement> PlanSwap(

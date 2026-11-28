@@ -29,6 +29,7 @@ internal partial class WorldEngine
             }
 
             WorldPlan plan = WorldPlan.For(state);
+            WorldMovementCalculator.MovementProfile profile = WorldMovementCalculator.GetMovementProfile(stack, Context.Definitions);
 
             if (ev.RemainingPath.IsEmpty)
             {
@@ -36,9 +37,13 @@ internal partial class WorldEngine
                 {
                     return TryResolveEncounter(state, stack, plan, ev.EncounterPosition.Value) ?? EventRuleResult<WorldEvent>.Empty;
                 }
+                else if (profile.IsThief)
+                {
+                    return VisitThief(ev, state, stack, plan, profile);
+                }
                 else
                 {
-                    return VisitSite(stack, plan);
+                    return EventRuleResult<WorldEvent>.Empty;
                 }
             }
 
@@ -56,31 +61,33 @@ internal partial class WorldEngine
                 return encounter.Value;
             }
 
-            WorldMovementCalculator.MovementProfile profile = WorldMovementCalculator.GetMovementProfile(stack, Context.Definitions);
             WorldStackMovingEvent nextStep = WorldCommandHelpers.CreateMoveStepEvent(stack, plan, profile, ev.RemainingPath, ev.EncounterPosition);
 
             return EventRuleResult<WorldEvent>.Append(nextStep);
         }
 
-        private EventRuleResult<WorldEvent> VisitSite(WorldStack stack, WorldPlan plan)
+        private EventRuleResult<WorldEvent> VisitThief(
+            WorldStackMovedEvent ev,
+            WorldState state,
+            WorldStack stack,
+            WorldPlan plan,
+            WorldMovementCalculator.MovementProfile profile)
         {
-            WorldSite? site = plan.GetSiteAt(stack.Position);
+            WorldStack? sourceStack = PathTraversalCalculator.FindInterceptingStack(state, plan, stack, profile, ev.SourcePosition, Context.Definitions);
+            WorldStack? targetStack = PathTraversalCalculator.FindInterceptingStack(state, plan, stack, profile, ev.TargetPosition, Context.Definitions);
 
-            if (site is not null && CanVisit(stack))
+            if (sourceStack is not null && targetStack is not null)
             {
-                return EventRuleResult<WorldEvent>.Append(new WorldSiteVisitedEvent(stack.Id, site.Id));
+                StackStats stackStats = Context.UnitStats.GetWorldStackStats(stack);
+                int actionCost = WorldMovementCalculator.GetActionCost(stackStats, Context.Globals);
+                int movementPoints = Math.Max(0, stack.MovementPoints - actionCost);
+
+                return EventRuleResult<WorldEvent>.Append(new WorldStackMovementConsumedEvent(stack.Id, movementPoints));
             }
             else
             {
                 return EventRuleResult<WorldEvent>.Empty;
             }
-        }
-
-        private bool CanVisit(WorldStack stack)
-        {
-            (WorldUnit leader, _, _) = stack.GetLeader(Context.Definitions);
-
-            return leader.IsAlive && !ThiefCalculator.IsThief(stack, Context.Definitions);
         }
 
         private EventRuleResult<WorldEvent>? TryResolveEncounter(WorldState state, WorldStack stack, WorldPlan plan, WorldPosition position)
@@ -124,6 +131,13 @@ internal partial class WorldEngine
 
                     return new EventRuleResult<WorldEvent>(false, battleEvents);
                 }
+            }
+
+            WorldSite? site = plan.GetSiteAt(position);
+
+            if (site is not null)
+            {
+                return EventRuleResult<WorldEvent>.Append([.. WorldCommandHelpers.CreateSiteVisitEvents(stack, site, Context)]);
             }
 
             return null;

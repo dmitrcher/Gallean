@@ -7,7 +7,7 @@ using Avalonia.Media.Immutable;
 
 namespace Gallean.Client;
 
-internal sealed class BuildingGraphVisual : Control, BuildingStatus.IVisitor<BuildingGraphVisual.LinkStyle>
+internal sealed partial class BuildingGraphVisual : Control, BuildingStatus.IVisitor<BuildingGraphVisual.LinkStyle>
 {
     internal readonly record struct LinkStyle(int Order, double Thickness, double Opacity, DashStyle? Dash);
 
@@ -15,47 +15,12 @@ internal sealed class BuildingGraphVisual : Control, BuildingStatus.IVisitor<Bui
     private const double RingThickness = 1;
     private const double RingEndSize = 2;
     private const double LabelPadding = 14;
-    private const double ForkRadius = 4;
-    private const double ForkOutlineThickness = 1.5;
     private const double LabelAngleDegrees = 180;
     private const double LabelGap = 4;
 
     private static readonly DashStyle LinkDash = new([4, 3], 0);
     private static readonly DashStyle RequirementDash = new([0, 2.5], 0);
     private static readonly LinkStyle SelectionLockedStyle = new(0, 1.2, 0.35, LinkDash);
-
-    public static readonly StyledProperty<BuildingGraphViewModel?> GraphProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, BuildingGraphViewModel?>(nameof(Graph));
-
-    public static readonly StyledProperty<BuildingNodeViewModel?> SelectedNodeProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, BuildingNodeViewModel?>(nameof(SelectedNode));
-
-    public static readonly StyledProperty<double> UnitSizeProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, double>(nameof(UnitSize));
-
-    public static readonly StyledProperty<IBrush?> RingBrushProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, IBrush?>(nameof(RingBrush));
-
-    public static readonly StyledProperty<IBrush?> ForkOutlineBrushProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, IBrush?>(nameof(ForkOutlineBrush));
-
-    public static readonly StyledProperty<IBrush?> ForegroundProperty =
-        TextElement.ForegroundProperty.AddOwner<BuildingGraphVisual>();
-
-    public static readonly StyledProperty<FontFamily> FontFamilyProperty =
-        TextElement.FontFamilyProperty.AddOwner<BuildingGraphVisual>();
-
-    public static readonly StyledProperty<double> FontSizeProperty =
-        TextElement.FontSizeProperty.AddOwner<BuildingGraphVisual>();
-
-    public static readonly StyledProperty<FontWeight> FontWeightProperty =
-        TextElement.FontWeightProperty.AddOwner<BuildingGraphVisual>();
-
-    public static readonly StyledProperty<IBrush?> OutlineProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, IBrush?>(nameof(Outline));
-
-    public static readonly StyledProperty<double> OutlineThicknessProperty =
-        AvaloniaProperty.Register<BuildingGraphVisual, double>(nameof(OutlineThickness));
 
     static BuildingGraphVisual()
     {
@@ -64,7 +29,6 @@ internal sealed class BuildingGraphVisual : Control, BuildingStatus.IVisitor<Bui
             SelectedNodeProperty,
             UnitSizeProperty,
             RingBrushProperty,
-            ForkOutlineBrushProperty,
             ForegroundProperty,
             FontFamilyProperty,
             FontSizeProperty,
@@ -78,71 +42,35 @@ internal sealed class BuildingGraphVisual : Control, BuildingStatus.IVisitor<Bui
         IsHitTestVisible = false;
     }
 
-    public BuildingGraphViewModel? Graph
-    {
-        get => GetValue(GraphProperty);
-        set => SetValue(GraphProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial BuildingGraphViewModel? Graph { get; set; }
 
-    public BuildingNodeViewModel? SelectedNode
-    {
-        get => GetValue(SelectedNodeProperty);
-        set => SetValue(SelectedNodeProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial BuildingNodeViewModel? SelectedNode { get; set; }
 
-    public double UnitSize
-    {
-        get => GetValue(UnitSizeProperty);
-        set => SetValue(UnitSizeProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial double UnitSize { get; set; }
 
-    public IBrush? RingBrush
-    {
-        get => GetValue(RingBrushProperty);
-        set => SetValue(RingBrushProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial IBrush? RingBrush { get; set; }
 
-    public IBrush? ForkOutlineBrush
-    {
-        get => GetValue(ForkOutlineBrushProperty);
-        set => SetValue(ForkOutlineBrushProperty, value);
-    }
+    [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
+    public partial IBrush? Foreground { get; set; }
 
-    public IBrush? Foreground
-    {
-        get => GetValue(ForegroundProperty);
-        set => SetValue(ForegroundProperty, value);
-    }
+    [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
+    public partial FontFamily FontFamily { get; set; }
 
-    public FontFamily FontFamily
-    {
-        get => GetValue(FontFamilyProperty);
-        set => SetValue(FontFamilyProperty, value);
-    }
+    [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
+    public partial double FontSize { get; set; }
 
-    public double FontSize
-    {
-        get => GetValue(FontSizeProperty);
-        set => SetValue(FontSizeProperty, value);
-    }
+    [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
+    public partial FontWeight FontWeight { get; set; }
 
-    public FontWeight FontWeight
-    {
-        get => GetValue(FontWeightProperty);
-        set => SetValue(FontWeightProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial IBrush? Outline { get; set; }
 
-    public IBrush? Outline
-    {
-        get => GetValue(OutlineProperty);
-        set => SetValue(OutlineProperty, value);
-    }
-
-    public double OutlineThickness
-    {
-        get => GetValue(OutlineThicknessProperty);
-        set => SetValue(OutlineThicknessProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial double OutlineThickness { get; set; }
 
     public override void Render(DrawingContext context)
     {
@@ -440,51 +368,13 @@ internal sealed class BuildingGraphVisual : Control, BuildingStatus.IVisitor<Bui
 
     private void DrawTrunks(DrawingContext context, BuildingGraphViewModel graph, Point origin)
     {
-        foreach (BuildingBranchViewModel branch in graph.Branches)
+        foreach (BuildingNodeViewModel node in graph.Nodes)
         {
-            List<BuildingNodeViewModel> roots = [];
-
-            foreach (BuildingNodeViewModel node in graph.Nodes)
+            if (node.IsBranchRoot)
             {
-                if (node.IsBranchRoot && node.Branch == branch)
-                {
-                    roots.Add(node);
-                }
-            }
-
-            if (roots.Count > 0)
-            {
-                Point fork = ToPoint(origin, branch.ForkX, branch.ForkY);
-                LinkStyle style = ResolveStyle(roots[0]);
-
-                foreach (BuildingNodeViewModel root in roots)
-                {
-                    LinkStyle rootStyle = ResolveStyle(root);
-
-                    if (rootStyle.Order > style.Order)
-                    {
-                        style = rootStyle;
-                    }
-                }
-
-                DrawCurve(context, origin, HubEdgeTowards(graph, origin, branch.ForkX, branch.ForkY), fork, branch.Color, style);
-
-                foreach (BuildingNodeViewModel root in roots)
-                {
-                    DrawConnection(context, origin, fork, root, ResolveStyle(root));
-                }
-
-                DrawFork(context, fork, branch.Color, style);
+                DrawConnection(context, origin, HubEdgeTowards(graph, origin, node.X, node.Y), node, ResolveStyle(node));
             }
         }
-    }
-
-    private void DrawFork(DrawingContext context, Point fork, Color color, LinkStyle style)
-    {
-        ImmutableSolidColorBrush fill = new(WithOpacity(color, style.Opacity));
-        Pen? outline = ForkOutlineBrush is null ? null : new Pen(ForkOutlineBrush, ForkOutlineThickness);
-
-        context.DrawEllipse(fill, outline, fork, ForkRadius, ForkRadius);
     }
 
     private void DrawLinks(DrawingContext context, BuildingGraphViewModel graph, Point origin)

@@ -5,13 +5,12 @@ internal static class EnhancementMap
     public static readonly Guid Refine = new("2ed23ad3-f09c-477f-b3e3-0ce3bb53bbe6");
     public static readonly Guid Alpha = new("9425579e-408f-470d-a0e3-ba4a0375cff7");
 
-    public static IReadOnlyList<EnhancementType> GetEnhancements(AssetKey key)
+    public static IReadOnlyList<EnhancementType> GetEnhancements(AssetImageKey key)
     {
         return key switch
         {
             AssetAnimationKey animation => GetAnimationEnhancements(animation),
-            AssetSpriteKey sprite => GetSpriteEnhancements(sprite),
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey sprite => GetSpriteEnhancements(sprite)
         };
     }
 
@@ -58,6 +57,8 @@ internal static class EnhancementMap
             AssetSpriteKey.BuildingIcon => [EnhancementType.Upscale],
             AssetSpriteKey.CapitalBackground background when RefineMap.CanRefine(background) => [EnhancementType.Upscale, EnhancementType.Refine, EnhancementType.Alpha],
             AssetSpriteKey.CapitalBackground => [EnhancementType.Upscale],
+            AssetSpriteKey.CapitalBackgroundV2 background when RefineMap.CanRefine(background) => [EnhancementType.Upscale, EnhancementType.Refine, EnhancementType.Alpha],
+            AssetSpriteKey.CapitalBackgroundV2 => [EnhancementType.Upscale],
             AssetSpriteKey.CityShield => [EnhancementType.Upscale],
             AssetSpriteKey.Ground => [EnhancementType.Upscale],
             AssetSpriteKey.GroundBorder border => border.Set switch
@@ -86,8 +87,7 @@ internal static class EnhancementMap
             AssetSpriteKey.Tree => [EnhancementType.Upscale],
             AssetSpriteKey.UnitEventPortrait => [EnhancementType.Upscale],
             AssetSpriteKey.UnitFace => [EnhancementType.Upscale],
-            AssetSpriteKey.UnitPortrait => [EnhancementType.Upscale],
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey.UnitPortrait => [EnhancementType.Upscale]
         };
     }
 
@@ -120,6 +120,7 @@ internal static class EnhancementMap
             AssetAnimationKey.BattleUnitAura aura when RefineMap.CanRefine(aura) => [EnhancementType.Upscale, EnhancementType.Refine, EnhancementType.Alpha],
             AssetAnimationKey.BattleUnitAura => [EnhancementType.Upscale],
             AssetAnimationKey.BattleUnitShadow => [EnhancementType.Upscale],
+            AssetAnimationKey.BriefingVideo => [EnhancementType.Upscale],
             AssetAnimationKey.Capital => [EnhancementType.Upscale],
             AssetAnimationKey.BattleBackgroundOverlay => [],
             AssetAnimationKey.CapitalBackgroundOverlay overlay when RefineMap.CanRefine(overlay) => [EnhancementType.Upscale, EnhancementType.Refine, EnhancementType.Alpha],
@@ -154,8 +155,7 @@ internal static class EnhancementMap
             AssetAnimationKey.StackUnitShadow => [EnhancementType.Upscale],
             AssetAnimationKey.Water => [],
             AssetAnimationKey.WaterLandmark => [EnhancementType.Upscale],
-            AssetAnimationKey.WorldSpellEffect => [EnhancementType.Upscale],
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetAnimationKey.WorldSpellEffect => [EnhancementType.Upscale]
         };
     }
 }

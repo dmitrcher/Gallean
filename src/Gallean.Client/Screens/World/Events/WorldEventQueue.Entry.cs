@@ -8,9 +8,9 @@ namespace Gallean.Client;
 
 internal sealed partial class WorldEventQueue
 {
-    public abstract record Entry(WorldState State)
+    public closed record Entry(WorldState State)
     {
-        public abstract record Animated(WorldState State) : Entry(State)
+        public closed record Animated(WorldState State) : Entry(State)
         {
             public abstract WorldAnimationState CreateAnimation(IGameDefinitionProvider definitions, WorldVisibility visibility, GameSettings settings);
         }
@@ -51,7 +51,7 @@ internal sealed partial class WorldEventQueue
                         this with { State = step.NewState },
                     WorldStackMovingEvent data when IsSameMove(data) =>
                         this with { State = step.NewState, Steps = AppendStep(data.TargetPosition, data.NewDirection) },
-                    WorldStackMovedEvent data when data.StackId == StackId && data.NewMovementPoints > 0 =>
+                    WorldStackMovedEvent data when data.StackId == StackId =>
                         this with { State = step.NewState },
                     WorldStackRelocatedEvent data when IsSameRelocate(data) =>
                         this with { State = step.NewState, Steps = AppendStep(data.TargetPosition, data.NewDirection) },
@@ -247,23 +247,6 @@ internal sealed partial class WorldEventQueue
             }
         }
 
-        public sealed record TerrainExpansion(
-            WorldState State,
-            WorldMap OldMap,
-            WorldPosition Position,
-            WorldPlayerId? PlayerId) : Animated(State)
-        {
-            public override WorldAnimationState CreateAnimation(IGameDefinitionProvider definitions, WorldVisibility visibility, GameSettings settings)
-            {
-                return new WorldAnimationState.TerrainExpansion(OldMap);
-            }
-
-            public override WorldEventFocus GetFocus()
-            {
-                return new WorldEventFocus(Position, PlayerId);
-            }
-        }
-
         public sealed record Unfog(
             WorldState State,
             WorldPosition Position,
@@ -285,6 +268,7 @@ internal sealed partial class WorldEventQueue
             WorldPlayerId? CasterId,
             WorldSpellDefinitionId SpellId,
             WorldPosition Position,
+            int Radius,
             WorldStackId? SummonedStackId) : Animated(State)
         {
             public override Entry? TryExtend(EngineStep<WorldState, WorldEvent> step)
@@ -296,9 +280,10 @@ internal sealed partial class WorldEventQueue
 
                 return step.Event switch
                 {
-                    WorldStackCreatedEvent data when data.Stack.Position == Position => this with
+                    WorldStackCreatedEvent data when data.Stack.Position.GetDistance(Position) <= Radius => this with
                     {
                         State = step.NewState,
+                        Position = data.Stack.Position,
                         SummonedStackId = data.Stack.Id
                     },
                     _ => null
@@ -318,6 +303,7 @@ internal sealed partial class WorldEventQueue
 
         public sealed record GlobalSpellCast(
             WorldState State,
+            WorldPlayerId CasterId,
             WorldSpellDefinitionId SpellId,
             WorldPosition Position) : Animated(State)
         {
@@ -437,26 +423,6 @@ internal sealed partial class WorldEventQueue
             }
         }
 
-        public sealed record StackExhaust(WorldState State, WorldStackId StackId) : Entry(State)
-        {
-            public override Entry? TryExtend(EngineStep<WorldState, WorldEvent> step)
-            {
-                return step.Event switch
-                {
-                    WorldStackBattleStartedEvent data when data.AttackerStackId == StackId =>
-                        new Battle(step.NewState, data.AttackerStackId, data.Position),
-                    WorldFortificationBattleStartedEvent data when data.AttackerStackId == StackId =>
-                        new Battle(step.NewState, data.AttackerStackId, data.Position),
-                    _ => null
-                };
-            }
-
-            public override WorldEventFocus? GetFocus()
-            {
-                return null;
-            }
-        }
-
         public sealed record TurnStart(WorldState State, WorldPlayerId PlayerId) : Entry(State)
         {
             public override WorldEventFocus? GetFocus()
@@ -474,14 +440,6 @@ internal sealed partial class WorldEventQueue
         }
 
         public sealed record ScenarioEnd(WorldState State, WorldPlayerId? WinnerId) : Entry(State)
-        {
-            public override WorldEventFocus? GetFocus()
-            {
-                return null;
-            }
-        }
-
-        public sealed record CityRiotEnd(WorldState State, WorldPosition Position) : Entry(State)
         {
             public override WorldEventFocus? GetFocus()
             {

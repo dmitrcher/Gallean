@@ -3,7 +3,7 @@ using Gallean.Engine;
 
 namespace Gallean.Client;
 
-internal abstract partial record WorldCursorAction
+internal closed partial record WorldCursorAction
 {
     public sealed record UseItem(WorldStackId StackId, WorldItemId ItemId) : WorldCursorAction
     {
@@ -12,12 +12,7 @@ internal abstract partial record WorldCursorAction
 
         public override IWorldCommand<Empty> CreateCommand(WorldPosition position)
         {
-            return new WorldUseItemCommand(StackId, ItemId, new WorldItemTarget.Map(new WorldSpellTarget(position, Radius: 0)));
-        }
-
-        public override TResult Accept<TContext, TResult>(IWorldCursorActionVisitor<TContext, TResult> visitor, TContext context)
-        {
-            return visitor.Visit(this, context);
+            return new WorldUseItemCommand(new WorldUnitGroup.Stack(StackId), ItemId, new WorldItemTarget.Map(new WorldSpellTarget(position, Radius: 0)));
         }
     }
 }

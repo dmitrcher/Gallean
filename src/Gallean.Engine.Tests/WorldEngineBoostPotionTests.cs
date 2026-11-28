@@ -75,16 +75,16 @@ public sealed class WorldEngineBoostPotionTests
             .BuildEngineWithContext();
 
         engine.CheckCommand(
-            new WorldUseItemCommand(stack.Id, potionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))),
+            new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), potionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))),
             [
-                new WorldItemUsedEvent(stack.Id, potionItem, RemainingCharges: null, Consumed: true),
+                new WorldItemUsedEvent(new WorldUnitGroup.Stack(stack.Id), potionItem, RemainingCharges: null, Consumed: true),
                 new WorldUnitModifierAppliedEvent(
                     new WorldUnitGroup.Stack(stack.Id),
                     new WorldUnitId("soldier"),
-                    new UnitModifier(modifier.Id, 1))
+                    UnitModifier.FromPotion(modifier.Id, 1))
             ]);
 
-        WorldUnit boosted = new(new WorldUnitId("soldier"), soldierDefinition.Id, 100, 0, 1, [new UnitModifier(modifier.Id, 1)], null, false);
+        WorldUnit boosted = new(new WorldUnitId("soldier"), soldierDefinition.Id, 100, 0, 1, [UnitModifier.FromPotion(modifier.Id, 1)], null, false);
 
         Assert.That(engine.State, Is.EqualTo(
             engine.State with
@@ -109,9 +109,11 @@ public sealed class WorldEngineBoostPotionTests
 
         Assert.That(context.UnitStats.GetWorldAttackStats(boosted, soldierDefinition.Attack), Is.EqualTo(new UnitAttackStats(
             Accuracy: 100,
+            AccuracyReductionPerTarget: 0,
             Damage: 13,
             Heal: 0,
-            DrainPercent: 0)));
+            DrainPercent: 0,
+            IncreaseDamagePercent: 0)));
     }
 
     [Test]
@@ -148,9 +150,9 @@ public sealed class WorldEngineBoostPotionTests
             .Build();
 
         engine.CheckCommand(
-            new WorldUseItemCommand(stack.Id, potionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))),
+            new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), potionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))),
             [
-                new WorldItemUsedEvent(stack.Id, potionItem, RemainingCharges: null, Consumed: true),
+                new WorldItemUsedEvent(new WorldUnitGroup.Stack(stack.Id), potionItem, RemainingCharges: null, Consumed: true),
                 new WorldUnitModifierAppliedEvent(
                     new WorldUnitGroup.Stack(stack.Id),
                     new WorldUnitId("soldier"),
@@ -209,8 +211,8 @@ public sealed class WorldEngineBoostPotionTests
             .WithStack(stack)
             .BuildEngineWithContext();
 
-        _ = engine.DispatchCommand(new WorldUseItemCommand(stack.Id, boostPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))));
-        _ = engine.DispatchCommand(new WorldUseItemCommand(stack.Id, permanentPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))));
+        _ = engine.DispatchCommand(new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), boostPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))));
+        _ = engine.DispatchCommand(new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), permanentPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))));
 
         engine.CheckCommand(new WorldEndTurnCommand(), [
             new WorldTurnEndedEvent(player.Id),
@@ -252,9 +254,11 @@ public sealed class WorldEngineBoostPotionTests
 
         Assert.That(context.UnitStats.GetWorldAttackStats(soldier, soldierDefinition.Attack), Is.EqualTo(new UnitAttackStats(
             Accuracy: 100,
+            AccuracyReductionPerTarget: 0,
             Damage: 11,
             Heal: 0,
-            DrainPercent: 0)));
+            DrainPercent: 0,
+            IncreaseDamagePercent: 0)));
     }
 
     [Test]
@@ -291,20 +295,20 @@ public sealed class WorldEngineBoostPotionTests
             .WithStack(stack)
             .Build();
 
-        _ = engine.DispatchCommand(new WorldUseItemCommand(stack.Id, potionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))));
+        _ = engine.DispatchCommand(new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), potionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))));
 
         engine.CheckCommandError(
-            new WorldUseItemCommand(stack.Id, secondPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))),
+            new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), secondPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))),
             WorldCommandError.UnitModifierAlreadyApplied);
 
         engine.CheckCommand(
-            new WorldUseItemCommand(stack.Id, secondPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("leader"))),
+            new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), secondPotionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("leader"))),
             [
-                new WorldItemUsedEvent(stack.Id, secondPotionItem, RemainingCharges: null, Consumed: true),
+                new WorldItemUsedEvent(new WorldUnitGroup.Stack(stack.Id), secondPotionItem, RemainingCharges: null, Consumed: true),
                 new WorldUnitModifierAppliedEvent(
                     new WorldUnitGroup.Stack(stack.Id),
                     new WorldUnitId("leader"),
-                    new UnitModifier(modifier.Id, 1))
+                    UnitModifier.FromPotion(modifier.Id, 1))
             ]);
     }
 
@@ -342,7 +346,7 @@ public sealed class WorldEngineBoostPotionTests
             .Build();
 
         engine.CheckCommandError(
-            new WorldUseItemCommand(stack.Id, potionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))),
+            new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), potionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))),
             WorldCommandError.UnitDead);
     }
 
@@ -393,13 +397,13 @@ public sealed class WorldEngineBoostPotionTests
             .Build();
 
         engine.CheckCommand(
-            new WorldUseItemCommand(stack.Id, potionItem.Id, new WorldItemTarget.Unit(new WorldUnitId("soldier"))),
+            new WorldUseItemCommand(new WorldUnitGroup.Stack(stack.Id), potionItem.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), new WorldUnitId("soldier"))),
             [
-                new WorldItemUsedEvent(stack.Id, potionItem, RemainingCharges: null, Consumed: true),
+                new WorldItemUsedEvent(new WorldUnitGroup.Stack(stack.Id), potionItem, RemainingCharges: null, Consumed: true),
                 new WorldUnitModifierAppliedEvent(
                     new WorldUnitGroup.Stack(stack.Id),
                     new WorldUnitId("soldier"),
-                    new UnitModifier(modifier.Id, 1))
+                    UnitModifier.FromPotion(modifier.Id, 1))
             ]);
 
         Assert.That(engine.State, Is.EqualTo(
@@ -423,7 +427,7 @@ public sealed class WorldEngineBoostPotionTests
                                     UnitModifier.Permanent(new UnitModifierDefinitionId("carried6")),
                                     UnitModifier.Permanent(new UnitModifierDefinitionId("carried7")),
                                     UnitModifier.Permanent(new UnitModifierDefinitionId("carried8")),
-                                    new UnitModifier(modifier.Id, 1)
+                                    UnitModifier.FromPotion(modifier.Id, 1)
                                 ]
                             },
                             GridPosition.FrontBottom,

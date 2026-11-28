@@ -24,6 +24,33 @@ public sealed partial record WorldGetPathCommand
             }
         }
 
+        public WorldPathEncounter? Visit(PathTraversalCalculator.Encounter.Thief encounter, Context context)
+        {
+            if (encounter.CanBegin)
+            {
+                return new WorldPathEncounter.Thief(encounter.Position);
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        public WorldPathEncounter? Visit(PathTraversalCalculator.Encounter.Site encounter, Context context)
+        {
+            if (context.Profile.IsThief)
+            {
+                ThiefTarget? target = ThiefCalculator.ResolveTarget(context.State, context.Engine, context.Stack.OwnerId, encounter.Position);
+
+                if (target is not null)
+                {
+                    return new WorldPathEncounter.Thief(encounter.Position);
+                }
+            }
+
+            return new WorldPathEncounter.Site(encounter.Target.Id);
+        }
+
         public WorldPathEncounter? Visit(PathTraversalCalculator.Encounter.StackBattle encounter, Context context)
         {
             return GetBattleEncounter(encounter, context);
@@ -41,7 +68,11 @@ public sealed partial record WorldGetPathCommand
                 return null;
             }
 
-            if (context.Profile.IsThief)
+            if (context.Profile.IsIllusion)
+            {
+                return null;
+            }
+            else if (context.Profile.IsThief)
             {
                 ThiefTarget? target = ThiefCalculator.ResolveTarget(context.State, context.Engine, context.Stack.OwnerId, encounter.Position);
 
@@ -49,9 +80,15 @@ public sealed partial record WorldGetPathCommand
                 {
                     return new WorldPathEncounter.Thief(encounter.Position);
                 }
+                else
+                {
+                    return new WorldPathEncounter.Battle(encounter.Position);
+                }
             }
-
-            return new WorldPathEncounter.Battle(encounter.Position);
+            else
+            {
+                return new WorldPathEncounter.Battle(encounter.Position);
+            }
         }
     }
 }
