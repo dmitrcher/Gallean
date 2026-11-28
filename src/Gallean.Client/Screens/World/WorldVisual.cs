@@ -15,11 +15,9 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
 {
     private const double CameraSpeed = 2000.0;
     private const double ZoomStepFactor = 1.15;
+    private const double MapScalingBaseHeight = 540.0;
     private const double FastForwardRate = 2.0;
     private const double InterfaceScrollMargin = 4.0;
-
-    public static readonly StyledProperty<bool> IsHitboxOverlayVisibleProperty =
-        AvaloniaProperty.Register<WorldVisual, bool>(nameof(IsHitboxOverlayVisible));
 
     private static readonly ImmutableSolidColorBrush BackdropBrush = new(Client.Theme.World.BackdropColor);
 
@@ -39,7 +37,7 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
     private bool lastFrameDidRedraw;
     private int lastFrameIndex = -1;
     private long lastFrameTimestamp;
-    private WorldScreenSnapshot? lastSnapshot;
+    private WorldRenderState? lastWorldState;
 
     static WorldVisual()
     {
@@ -54,11 +52,8 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
         AddHandler(HoldingEvent, (_, e) => OnTouchHolding(e));
     }
 
-    public bool IsHitboxOverlayVisible
-    {
-        get => GetValue(IsHitboxOverlayVisibleProperty);
-        set => SetValue(IsHitboxOverlayVisibleProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial bool IsHitboxOverlayVisible { get; set; }
 
     private WorldScreenViewModel ViewModel => (WorldScreenViewModel)DataContext!;
     private IAssetProvider Assets => AssetScope.GetRequiredAssets(this);
@@ -486,6 +481,7 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
                 }
             }
 
+            WorldRenderState? worldState = snapshot?.WorldState;
             int frameIndex = AnimationRate.Sprites.GetFrameIndex(animationClock.Now);
             bool redraw = false;
 
@@ -494,7 +490,7 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
                 redraw = true;
             }
 
-            if (!ReferenceEquals(snapshotWorker.Current, lastSnapshot))
+            if (!ReferenceEquals(worldState, lastWorldState))
             {
                 redraw = true;
             }
@@ -533,7 +529,7 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
                 didRedraw = true;
                 redrawRequested = false;
                 lastFrameIndex = frameIndex;
-                lastSnapshot = snapshotWorker.Current;
+                lastWorldState = worldState;
                 InvalidateVisual();
             }
         }
@@ -563,8 +559,20 @@ internal sealed partial class WorldVisual : AbstractAnimatedVisual
 
         if (topLevel is not null)
         {
-            double viewportScaling = UiScaleDecorator.GetViewportScaling(topLevel.ClientSize.Height * topLevel.RenderScaling);
-            camera.UiScale = UiScaleDecorator.GetRenderScaling(this) / viewportScaling;
+            double mapScaling = GetMapScaling(topLevel.ClientSize.Height * topLevel.RenderScaling);
+            camera.UiScale = UiScaleDecorator.GetRenderScaling(this) / mapScaling;
+        }
+    }
+
+    private static double GetMapScaling(double deviceHeight)
+    {
+        if (double.IsFinite(deviceHeight))
+        {
+            return Math.Max(Math.Sqrt(deviceHeight / MapScalingBaseHeight), 1);
+        }
+        else
+        {
+            return 1.0;
         }
     }
 

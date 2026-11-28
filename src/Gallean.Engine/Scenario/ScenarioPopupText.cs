@@ -10,9 +10,16 @@ public sealed record ScenarioPopupText(string? Speaker, string Speech)
         StringBuilder lineData = new();
         int i = 0;
 
+        text = text.Trim();
+
         for (; i < text.Length; i++)
         {
-            if (text[i] is '"' or '\r' or '\n')
+            if (text[i] is '\r' or '\n')
+            {
+                break;
+            }
+
+            if (text[i] == '"' && i == 0)
             {
                 break;
             }
@@ -40,7 +47,28 @@ public sealed record ScenarioPopupText(string? Speaker, string Speech)
         }
         else
         {
-            return new ScenarioPopupText(Speaker: null, text.Trim());
+            int quote = name.IndexOf('"');
+
+            if (quote > 0)
+            {
+                string quotedLine = text[(quote + 1)..];
+                string unquotedLine = RemoveFinalQuote(quotedLine);
+
+                if (unquotedLine.Length < quotedLine.Length)
+                {
+                    string speaker = name[..quote].TrimEnd(' ', '\t', ':');
+
+                    return new ScenarioPopupText(speaker, unquotedLine.Trim());
+                }
+                else
+                {
+                    return new ScenarioPopupText(Speaker: null, text);
+                }
+            }
+            else
+            {
+                return new ScenarioPopupText(Speaker: null, text);
+            }
         }
     }
 

@@ -62,7 +62,7 @@ internal sealed class App(ILog log, GCMemoryInfo memoryInfo) : Application
     {
         GameSettingsStore gameSettingsStore = new(AppDirectories.Root);
         GameSettings gameSettings = await LoadSettingsAsync(gameSettingsStore);
-        TextCatalog textCatalog = TextCatalogLoader.Load(gameSettings.EffectiveLanguage);
+        TextCatalog textCatalog = TextCatalogLoader.Load(gameSettings.EffectiveInterfaceLanguage);
         textCatalog.MakeCurrent();
 
         Task prepareTask = ClientPlatform.PrepareAsync is { } prepareAsync ? Task.Run(prepareAsync) : Task.CompletedTask;
@@ -95,6 +95,7 @@ internal sealed class App(ILog log, GCMemoryInfo memoryInfo) : Application
         GameLoader gameLoader = new(random);
         GameSaveStore gameSaveStore = new(AppDirectories.Saves, gameSettings.AutoSaveLimit);
         LeaderStore leaderStore = new(AppDirectories.Leaders);
+        CustomScenarioStore customScenarioStore = new(AppDirectories.Scenarios);
         AssetPreloader assetPreloader = new(assetProvider);
         AudioPlayer audioPlayer = new(assetProvider, audioOutput, log, gameSettings.SoundVolumeRatio, gameSettings.MusicVolumeRatio);
         GameViewModel gameViewModel = cleanupList.Add(new GameViewModel(
@@ -105,6 +106,7 @@ internal sealed class App(ILog log, GCMemoryInfo memoryInfo) : Application
             gameLoader,
             gameSaveStore,
             leaderStore,
+            customScenarioStore,
             gameSettingsStore,
             gameSettingsSource,
             clientVersion,
@@ -149,7 +151,7 @@ internal sealed class App(ILog log, GCMemoryInfo memoryInfo) : Application
         if (processPath is not null)
         {
             string[] args = host.Lifetime is IClassicDesktopStyleApplicationLifetime desktop ? desktop.Args ?? [] : [];
-            using Process process = Process.Start(processPath, args);
+            Process.StartAndForget(processPath, args);
         }
 
         host.Shutdown();

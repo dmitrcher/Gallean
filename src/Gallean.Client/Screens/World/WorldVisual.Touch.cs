@@ -31,7 +31,7 @@ internal sealed partial class WorldVisual
     private double LocalDips(double dips)
     {
         // The world is laid out in scaled units, so screen distances are converted to local ones.
-        double factor = UiScaleDecorator.GetScalingFactor(this);
+        double factor = UiScaleDecorator.GetFactor(this);
 
         return factor > 0 ? dips / factor : dips;
     }

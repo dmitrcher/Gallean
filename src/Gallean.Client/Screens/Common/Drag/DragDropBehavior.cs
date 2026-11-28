@@ -31,6 +31,7 @@ internal sealed class DragDropBehavior(Control view)
     private PointerType pressPointerType;
     private ContentControl? touchImage;
     private OverlayLayer? touchLayer;
+    private bool pressIsFacingLeft;
 
     public static void Attach(Control view)
     {
@@ -65,7 +66,7 @@ internal sealed class DragDropBehavior(Control view)
         }
     }
 
-    private static CursorDragImage RenderDragImage(DragPreview preview, Visual host, double scale, double renderScaling)
+    private static CursorDragImage RenderDragImage(DragPreview preview, Visual host, bool isFacingLeft, double scale, double renderScaling)
     {
         double pixelScale = scale * renderScaling;
         Size size = GetImageSize(preview.Type);
@@ -80,6 +81,7 @@ internal sealed class DragDropBehavior(Control view)
         };
 
         adorner.Classes.Add(DragImageClass);
+        PortraitScope.SetIsFacingLeft(adorner, isFacingLeft);
         AdornerLayer.SetAdorner(host, adorner);
         adorner.Measure(size);
         adorner.Arrange(new Rect(size));
@@ -158,12 +160,13 @@ internal sealed class DragDropBehavior(Control view)
             Visual? element = FindElementAt<IDragSource>(position);
             IDragSource? source = element?.DataContext as IDragSource;
 
-            if (source?.DragPreview is not null)
+            if (element is not null && source?.DragPreview is not null)
             {
                 pressPointerType = e.Pointer.Type;
                 pressSource = source;
                 pressPosition = position;
                 pressScale = ScaleAt(position);
+                pressIsFacingLeft = PortraitScope.GetIsFacingLeft(element);
             }
         }
     }
@@ -258,7 +261,6 @@ internal sealed class DragDropBehavior(Control view)
             double renderScaling = UiScaleDecorator.GetRenderScaling(view);
 
             dragDrop = host.DragDrop;
-
             if (pressPointerType == PointerType.Touch)
             {
                 // A finger has no cursor to carry the image, so it follows the finger in the overlay layer instead.
@@ -266,11 +268,10 @@ internal sealed class DragDropBehavior(Control view)
             }
             else
             {
-                dragImage = RenderDragImage(preview, view, pressScale, renderScaling);
+                dragImage = RenderDragImage(preview, view, pressIsFacingLeft, pressScale, renderScaling);
                 dragImageTopLevel = topLevel;
                 CursorScope.SetDragImage(topLevel, dragImage);
             }
-
             dragDrop.BeginDrag(GetDragReference(source, modifiers));
 
             return true;
@@ -319,9 +320,10 @@ internal sealed class DragDropBehavior(Control view)
         };
 
         touchImage.Classes.Add(DragImageClass);
+        PortraitScope.SetIsFacingLeft(touchImage, pressIsFacingLeft);
 
         // The overlay layer is outside the screen, so the image does not inherit the screen's assets.
-        if (AssetScope.GetOptionalAssets(view) is { } assets)
+        if (AssetScope.GetAssets(view) is { } assets)
         {
             AssetScope.SetAssets(touchImage, assets);
         }

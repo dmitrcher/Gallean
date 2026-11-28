@@ -874,13 +874,12 @@ internal static class RefineMap
         new(new UnitDefinitionId("g000uu8150"), AssetAnimationKey.BattleUnitPose.Idle, BattleSide.Defender)
     ];
 
-    public static bool CanRefine(AssetKey key)
+    public static bool CanRefine(AssetImageKey key)
     {
         return key switch
         {
             AssetAnimationKey animation => CanRefineAnimation(animation),
-            AssetSpriteKey sprite => CanRefineSprite(sprite),
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey sprite => CanRefineSprite(sprite)
         };
     }
 
@@ -893,6 +892,7 @@ internal static class RefineMap
             AssetSpriteKey.BattleCorpse => true,
             AssetSpriteKey.BuildingIcon => true,
             AssetSpriteKey.CapitalBackground => true,
+            AssetSpriteKey.CapitalBackgroundV2 => true,
             AssetSpriteKey.CityShield => true,
             AssetSpriteKey.Ground => true,
             AssetSpriteKey.GroundBorder => true,
@@ -933,6 +933,7 @@ internal static class RefineMap
             AssetAnimationKey.BattleUnit => true,
             AssetAnimationKey.BattleUnitAura aura => BattleUnitAuras.Contains(aura),
             AssetAnimationKey.BattleUnitShadow => true,
+            AssetAnimationKey.BriefingVideo => false,
             AssetAnimationKey.Capital => true,
             AssetAnimationKey.BattleBackgroundOverlay => true,
             AssetAnimationKey.CapitalBackgroundOverlay => true,

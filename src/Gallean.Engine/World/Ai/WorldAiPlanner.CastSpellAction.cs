@@ -6,8 +6,7 @@ internal sealed partial class WorldAiPlanner
 {
     private sealed record CastSpellAction(WorldAiContext Context, int Priority) : AbstractEconomyAction(Context, Priority)
     {
-        private const int CityThreatRange = 7;
-        private const int NearRange = 7;
+        private const int CityThreatRange = 6;
 
         public override WorldAiActionPlan? Plan(WorldState state, WorldPlayerId playerId, WorldAiMemory memory)
         {
@@ -63,7 +62,7 @@ internal sealed partial class WorldAiPlanner
                 List<WorldSpellDefinition>? group = type switch
                 {
                     WorldAiSpellEffectType.Attack => attackSpells,
-                    WorldAiSpellEffectType.Summon => attackSpells,
+                    WorldAiSpellEffectType.Summon => null,
                     WorldAiSpellEffectType.Weaken => weakenSpells,
                     WorldAiSpellEffectType.Heal => healSpells,
                     WorldAiSpellEffectType.RestoreMovement => restoreMovementSpells,
@@ -80,69 +79,51 @@ internal sealed partial class WorldAiPlanner
 
             WorldCastSpellCommand? command = null;
 
-            if (IsAttackCastAllowed(player, attackSpells))
+            if (Context.Spellcasting.IsEnemyCastAllowed(player))
             {
-                command = FindCast(state, attackSpells, EnumerateCityThreats(state, playerId));
+                command = FindEnemyCast(state, playerId, attackSpells, EnumerateCityThreats(state, playerId));
 
-                if (command is null && Context.Engine.Random.Next(100) < Context.Engine.Globals.AiRandomCastChance)
+                if (command is null)
                 {
-                    command = FindCast(state, attackSpells, EnumerateEnemyStacks(state, playerId));
-                }
-            }
-
-            if (command is null && weakenSpells.Count > 0)
-            {
-                command = FindCast(state, weakenSpells, EnumerateNearEnemies(state, playerId));
-
-                if (command is null && Context.Engine.Random.Next(100) < Context.Engine.Globals.AiRandomCastChance)
-                {
-                    command = FindCast(state, weakenSpells, EnumerateEnemyStacks(state, playerId));
+                    command = FindEnemyCast(state, playerId, weakenSpells, []);
                 }
             }
 
             if (command is null)
             {
-                command = FindCast(state, healSpells, EnumerateWoundedStacks(state, playerId));
+                command = Context.Spellcasting.FindCast(state, healSpells, EnumerateWoundedStacks(state, playerId));
             }
 
             if (command is null)
             {
-                command = FindCast(state, restoreMovementSpells, EnumerateStacksOutOfMovement(state, playerId));
+                command = Context.Spellcasting.FindCast(state, restoreMovementSpells, EnumerateStacksOutOfMovement(state, playerId));
             }
 
             return command;
         }
 
-        private WorldCastSpellCommand? FindCast(WorldState state, List<WorldSpellDefinition> spells, IEnumerable<WorldStack> targets)
+        private WorldCastSpellCommand? FindEnemyCast(WorldState state, WorldPlayerId playerId, List<WorldSpellDefinition> spells, IEnumerable<WorldStack> targets)
         {
-            foreach (WorldSpellDefinition spell in spells)
+            if (spells.Count > 0)
             {
-                foreach (WorldStack target in targets)
+                WorldCastSpellCommand? command = Context.Spellcasting.FindCast(state, spells, targets);
+
+                if (command is null && Context.Engine.Random.Next(100) < Context.Engine.Globals.AiRandomCastChance)
                 {
-                    WorldCastSpellCommand command = new(spell.Id, new WorldSpellTarget(target.Position, 1));
-                    WorldCommandResult result = command.Execute(state, Context.Engine);
-
-                    if (!result.Failed)
-                    {
-                        return command;
-                    }
+                    command = Context.Spellcasting.FindCast(state, spells, EnumerateEnemyStacks(state, playerId));
                 }
-            }
 
-            return null;
+                return command;
+            }
+            else
+            {
+                return null;
+            }
         }
 
-        private static bool IsAttackCastAllowed(WorldPlayer player, List<WorldSpellDefinition> enemySpells)
+        private static bool CanCast(WorldPlayer player, List<WorldSpellDefinition> spells)
         {
-            foreach (WorldSpellDefinition spell in enemySpells)
-            {
-                if (player.TurnActions.SpellCasts.ContainsKey(spell.Id))
-                {
-                    return false;
-                }
-            }
-
-            return enemySpells.Count > 0;
+            return spells.Any(spell => player.TurnActions.SpellCasts.ContainsKey(spell.Id));
         }
 
         private bool IsGlobalCastAllowed(WorldPlayer player, List<WorldSpellDefinition> globalSpells)
@@ -155,7 +136,7 @@ internal sealed partial class WorldAiPlanner
                    resources.LifeMana > globals.AiGlobalSpellMinMana &&
                    resources.DeathMana > globals.AiGlobalSpellMinMana &&
                    resources.RuneMana > globals.AiGlobalSpellMinMana &&
-                   !globalSpells.Any(spell => player.TurnActions.SpellCasts.ContainsKey(spell.Id));
+                   !CanCast(player, globalSpells);
         }
 
         private WorldCastSpellCommand? FindGlobalCast(WorldState state, WorldPlayerId playerId, List<WorldSpellDefinition> spells)
@@ -236,24 +217,6 @@ internal sealed partial class WorldAiPlanner
                 if (DiplomacyCalculator.IsHostile(state, playerId, stack.OwnerId) && WorldHelpers.IsRacePlayable(owner.Race))
                 {
                     yield return stack;
-                }
-            }
-        }
-
-        private static IEnumerable<WorldStack> EnumerateNearEnemies(WorldState state, WorldPlayerId playerId)
-        {
-            foreach (WorldStack stack in state.Stacks.Values)
-            {
-                if (stack.OwnerId == playerId && stack.MovementPoints > 0)
-                {
-                    foreach (WorldStack enemy in state.Stacks.Values)
-                    {
-                        if (DiplomacyCalculator.IsHostile(state, playerId, enemy.OwnerId) &&
-                            stack.Position.GetDistance(enemy.Position) <= NearRange)
-                        {
-                            yield return enemy;
-                        }
-                    }
                 }
             }
         }

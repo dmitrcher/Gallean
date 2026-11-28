@@ -42,20 +42,35 @@ internal static partial class PathTraversalCalculator
                 }
             }
 
+            WorldSite? traverseSite = plan.GetSiteAt(position);
+            if (traverseSite is not null)
+            {
+                return new TraversalInfo(approachPath, path.Skip(i), new Encounter.Site(traverseSite, canBegin));
+            }
+
             WorldStack? interceptingStack = FindInterceptingStack(state, plan, stack, profile, position, definitions);
             if (interceptingStack is not null)
             {
-                return new TraversalInfo(
-                    path.Truncate(i + 1),
-                    path.Skip(i + 1),
-                    new Encounter.StackBattle(interceptingStack, canBegin));
+                (_, _, UnitDefinition leaderDefinition) = interceptingStack.GetLeader(definitions);
+                Encounter encounter;
+
+                if (profile.IsThief && leaderDefinition.Category is not UnitCategory.Illusion)
+                {
+                    encounter = new Encounter.Thief(interceptingStack, canBegin);
+                }
+                else
+                {
+                    encounter = new Encounter.StackBattle(interceptingStack, canBegin);
+                }
+
+                return new TraversalInfo(path.Truncate(i + 1), path.Skip(i + 1), encounter);
             }
         }
 
         return new TraversalInfo(path, new WorldPath([]), null);
     }
 
-    private static WorldStack? FindInterceptingStack(
+    public static WorldStack? FindInterceptingStack(
         WorldState state,
         WorldPlan plan,
         WorldStack stack,
@@ -74,14 +89,10 @@ internal static partial class PathTraversalCalculator
 
             if (adjacentStack is not null &&
                 plan.GetFortificationAt(adjacentPosition) is null &&
-                DiplomacyCalculator.IsHostile(state, stack.OwnerId, adjacentStack.OwnerId))
+                DiplomacyCalculator.IsHostile(state, stack.OwnerId, adjacentStack.OwnerId) &&
+                !StackCalculator.IsSameSubrace(stack, adjacentStack, definitions))
             {
-                (_, _, UnitDefinition leaderDefinition) = adjacentStack.GetLeader(definitions);
-
-                if (!profile.IsThief || leaderDefinition.Category is UnitCategory.Illusion)
-                {
-                    return adjacentStack;
-                }
+                return adjacentStack;
             }
         }
 

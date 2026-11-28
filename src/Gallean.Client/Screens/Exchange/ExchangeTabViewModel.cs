@@ -6,7 +6,7 @@ using Gallean.Engine;
 namespace Gallean.Client;
 
 internal sealed partial class ExchangeTabViewModel
-    : ManagementTabViewModel, IUnitGridSelectionProvider, IInventoryTransferProvider, IDragDropProvider, IDragDropHost
+    : ManagementTabViewModel, IUnitGridSelectionProvider, IInventoryTransferProvider, IInventoryProvider, IDragDropProvider, IDragDropHost
 {
     private readonly ManagementScreenViewModel screen;
     private readonly WorldStackId stackId;
@@ -27,7 +27,7 @@ internal sealed partial class ExchangeTabViewModel
         unitSelection = new UnitGridSelectionViewModel(gameModel, this);
         StackGrid = new UnitGridViewModel(gameModel, unitSelection, isFacingLeft: false);
         OtherStackGrid = new UnitGridViewModel(gameModel, unitSelection, isFacingLeft: true);
-        InventoryTransfer = new InventoryTransferViewModel(gameModel, this);
+        InventoryTransfer = new InventoryTransferViewModel(gameModel, this, this);
         DragDrop = new DragDropViewModel(gameModel, this);
         DropZones = [DismissDropZone];
 
@@ -36,7 +36,20 @@ internal sealed partial class ExchangeTabViewModel
         RegisterSnapshotGatedCommands(TransferAllCommand);
     }
 
-    public override string TabHeader => Tr("Exchange");
+    public override string TabHeader
+    {
+        get
+        {
+            if (OtherLeader is not null)
+            {
+                return Tr("Exchange: {0}", OtherLeader.Title);
+            }
+            else
+            {
+                return Tr("Exchange");
+            }
+        }
+    }
 
     public UnitGridViewModel StackGrid { get; }
     public UnitGridViewModel OtherStackGrid { get; }
@@ -49,6 +62,7 @@ internal sealed partial class ExchangeTabViewModel
     public partial StackLeaderViewModel? Leader { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TabHeader))]
     public partial StackLeaderViewModel? OtherLeader { get; private set; }
 
     [ObservableProperty]
@@ -83,6 +97,10 @@ internal sealed partial class ExchangeTabViewModel
 
             case (InventorySlotReference sourceSlot, InventoryReference targetInventory):
                 await InventoryTransfer.DropItemAsync(sourceSlot, targetInventory);
+                break;
+
+            case (InventorySlotReference sourceSlot, UnitGridSlotReference targetSlot):
+                await UseItemAsync(sourceSlot, targetSlot);
                 break;
 
             case (UnitGridSlotReference sourceSlot, DropZoneReference zone) when zone.Zone == DismissDropZone:
@@ -131,7 +149,7 @@ internal sealed partial class ExchangeTabViewModel
             WorldDisbandUnitCommand command = new(new WorldUnitGroup.Stack(slotStack.Id), unit.Id);
 
             Game.OpenScreen(new ConfirmPromptViewModel(
-                Tr("Dismiss unit"),
+                TrSpans("Dismiss unit"),
                 TrSpans("Are you sure you want to dismiss {0:*}?", UnitNameResolver.Resolve(unit, GameModel.Definitions, GameModel.Texts)),
                 Tr("Dismiss"),
                 ConfirmPromptType.Danger,
@@ -153,6 +171,24 @@ internal sealed partial class ExchangeTabViewModel
         else
         {
             return false;
+        }
+    }
+
+    private async Task UseItemAsync(InventorySlotReference sourceSlot, UnitGridSlotReference targetSlot)
+    {
+        WorldUseItemCommand? command = BuildUseItemCommand(sourceSlot, targetSlot);
+        WorldItem? item = sourceSlot.Inventory.GetItem(sourceSlot.Index);
+
+        if (command is not null && item is not null)
+        {
+            if (await TryDispatchWorldActionAsync(command))
+            {
+                ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
+
+                Game.PlaySound(ItemSoundResolver.ResolveWorld(definition.Category));
+            }
+
+            RefreshView();
         }
     }
 
@@ -258,13 +294,17 @@ internal sealed partial class ExchangeTabViewModel
 
     private IReadOnlySet<GridPosition> BuildUnitHighlight(UnitGridViewModel grid, IDragSourceReference? dragged)
     {
-        HashSet<GridPosition> positions = [];
-
-        if (dragged is not UnitGridSlotReference source)
+        return dragged switch
         {
-            return positions;
-        }
+            UnitGridSlotReference source => BuildMoveHighlight(grid, source),
+            InventorySlotReference source => BuildUseItemHighlight(grid, source),
+            _ => new HashSet<GridPosition>()
+        };
+    }
 
+    private IReadOnlySet<GridPosition> BuildMoveHighlight(UnitGridViewModel grid, UnitGridSlotReference source)
+    {
+        HashSet<GridPosition> positions = [];
         WorldStack? sourceStack = ResolveStack(source.Grid);
         WorldUnit? unit = sourceStack?.Units[source.Position];
 
@@ -285,6 +325,55 @@ internal sealed partial class ExchangeTabViewModel
         }
 
         return positions;
+    }
+
+    private IReadOnlySet<GridPosition> BuildUseItemHighlight(UnitGridViewModel grid, InventorySlotReference source)
+    {
+        HashSet<GridPosition> positions = [];
+        WorldStack? unitStack = ResolveStack(grid);
+
+        if (unitStack is null)
+        {
+            return positions;
+        }
+
+        foreach ((WorldUnit _, GridPosition position) in unitStack.Units.GetUnits())
+        {
+            UnitGridSlotReference target = new(grid, position);
+            WorldUseItemCommand? command = BuildUseItemCommand(source, target);
+
+            if (command is not null)
+            {
+                WorldCommandResult commandResult = GameModel.World.DryRunCommand(command);
+
+                if (!commandResult.Failed)
+                {
+                    positions.Add(position);
+                }
+            }
+        }
+
+        return positions;
+    }
+
+    private WorldUseItemCommand? BuildUseItemCommand(InventorySlotReference source, UnitGridSlotReference target)
+    {
+        WorldStack? itemStack = ResolveStack(source.Inventory);
+        WorldStack? unitStack = ResolveStack(target.Grid);
+        WorldItem? item = source.Inventory.GetItem(source.Index);
+        WorldUnit? unit = unitStack?.Units[target.Position];
+
+        if (itemStack is not null && unitStack is not null && item is not null && unit is not null)
+        {
+            WorldUnitGroup itemGroup = new WorldUnitGroup.Stack(itemStack.Id);
+            WorldUnitGroup unitGroup = new WorldUnitGroup.Stack(unitStack.Id);
+
+            return new WorldUseItemCommand(itemGroup, item.Id, new WorldItemTarget.Unit(unitGroup, unit.Id));
+        }
+        else
+        {
+            return null;
+        }
     }
 
     private InventoryTransferDirection? BuildTransferHighlight(IDragSourceReference? dragged)
@@ -373,6 +462,18 @@ internal sealed partial class ExchangeTabViewModel
     private WorldStack? ResolveStack(UnitGridViewModel grid)
     {
         if (grid == StackGrid)
+        {
+            return stack;
+        }
+        else
+        {
+            return otherStack;
+        }
+    }
+
+    private WorldStack? ResolveStack(InventoryViewModel inventory)
+    {
+        if (inventory == InventoryTransfer.Inventory)
         {
             return stack;
         }

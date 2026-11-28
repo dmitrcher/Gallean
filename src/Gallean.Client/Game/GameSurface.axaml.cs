@@ -111,14 +111,20 @@ internal sealed partial class GameSurface : UserControl
 
             if (container is ContentPresenter { Child: not null } presenter)
             {
-                foreach (KeyBinding binding in presenter.Child.KeyBindings)
+                foreach (Visual visual in presenter.Child.GetSelfAndVisualDescendants())
                 {
-                    if (e.Handled)
+                    if (visual is InputElement { IsEffectivelyVisible: true } element)
                     {
-                        break;
-                    }
+                        foreach (KeyBinding binding in element.KeyBindings)
+                        {
+                            binding.TryHandle(e);
 
-                    binding.TryHandle(e);
+                            if (e.Handled)
+                            {
+                                return;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -149,7 +155,7 @@ internal sealed partial class GameSurface : UserControl
     private void UpdateAssetPixelScale()
     {
         TopLevel? topLevel = TopLevel.GetTopLevel(this);
-        IAssetProvider? assets = AssetScope.GetOptionalAssets(this);
+        IAssetProvider? assets = AssetScope.GetAssets(this);
 
         if (topLevel is null || topLevel is Window || assets is null)
         {

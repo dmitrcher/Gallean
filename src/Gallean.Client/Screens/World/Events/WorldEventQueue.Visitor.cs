@@ -343,6 +343,11 @@ internal sealed partial class WorldEventQueue
         return Empty.Value;
     }
 
+    Empty IWorldEventVisitor<EngineStep<WorldState, WorldEvent>, Empty>.Visit(WorldLeaderRenamedEvent ev, EngineStep<WorldState, WorldEvent> step)
+    {
+        return Empty.Value;
+    }
+
     Empty IWorldEventVisitor<EngineStep<WorldState, WorldEvent>, Empty>.Visit(WorldLeaderUpgradeGrantedEvent ev, EngineStep<WorldState, WorldEvent> step)
     {
         WorldState state = step.NewState;
@@ -494,6 +499,11 @@ internal sealed partial class WorldEventQueue
         return Empty.Value;
     }
 
+    Empty IWorldEventVisitor<EngineStep<WorldState, WorldEvent>, Empty>.Visit(WorldScenarioEffectEvent ev, EngineStep<WorldState, WorldEvent> step)
+    {
+        return Empty.Value;
+    }
+
     Empty IWorldEventVisitor<EngineStep<WorldState, WorldEvent>, Empty>.Visit(WorldScenarioPopupEvent ev, EngineStep<WorldState, WorldEvent> step)
     {
         if (ev.TriggererPosition is not null)
@@ -517,7 +527,7 @@ internal sealed partial class WorldEventQueue
     {
         if (ev.Target is not null)
         {
-            queue.Add(new Entry.SpellCast(step.NewState, ev.CasterId, ev.SpellId, ev.Target.Center, SummonedStackId: null));
+            queue.Add(new Entry.SpellCast(step.NewState, ev.CasterId, ev.SpellId, ev.Target.Center, ev.Target.Radius, SummonedStackId: null));
         }
         else if (ev.CasterId is not null)
         {
@@ -526,7 +536,7 @@ internal sealed partial class WorldEventQueue
 
             if (capital is not null)
             {
-                queue.Add(new Entry.GlobalSpellCast(step.NewState, ev.SpellId, capital.Entrance));
+                queue.Add(new Entry.GlobalSpellCast(step.NewState, ev.CasterId.Value, ev.SpellId, capital.Entrance));
             }
         }
 

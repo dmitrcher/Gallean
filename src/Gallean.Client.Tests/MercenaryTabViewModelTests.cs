@@ -430,8 +430,8 @@ public sealed class MercenaryTabViewModelTests
         MercenaryTabViewModel screen = Assert.IsOfType<MercenaryTabViewModel>(management.Tabs[0]);
 
         Assert.That(FormatMercenaries(screen.Mercenaries), Is.EqualTo([
-            "scout | name | description | Level 1 | Cost: 45 gold | available | not selected",
-            "knight | name | description | Level 1 | Cost: 450 gold (unaffordable) | unavailable | not selected"
+            "knight | name | description | Level 1 | Cost: 450 gold (unaffordable) | unavailable | not selected",
+            "scout | name | description | Level 1 | Cost: 45 gold | available | not selected"
         ]));
     }
 
@@ -567,20 +567,22 @@ public sealed class MercenaryTabViewModelTests
             false,
             false,
             false,
-            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor)),
+            new UnitAttackViewModel("Damage", new UnitAttackSourceViewModel(IconMoniker.AttackSourceWeapon, "Weapon", Theme.AttackSource.WeaponColor), false),
             new StatValueViewModel(TextSpans.FromText("21"), 0),
             null,
             null,
             [
-                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null),
-                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null),
-                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null),
-                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("40"), 0), null)
+                new StatRowViewModel(IconMoniker.Target, "Targets", new StatValueViewModel(new TextSpans([new TextSpan("1", TextStyle.Bold), new TextSpan(" ", TextStyle.None), new TextSpan("(Ranged)", TextStyle.Italic)]), 0), null, null),
+                new StatRowViewModel(IconMoniker.Armor, "Armor", new StatValueViewModel(TextSpans.FromText("0"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Accuracy, "Accuracy", new StatValueViewModel(TextSpans.FromText("100%"), 0), null, null),
+                new StatRowViewModel(IconMoniker.Initiative, "Initiative", new StatValueViewModel(TextSpans.FromText("40"), 0), null, null)
             ],
             null,
             null,
             null,
             [],
-            [])));
+            [],
+            Summons: null,
+            GrantedWards: null)));
     }
 }

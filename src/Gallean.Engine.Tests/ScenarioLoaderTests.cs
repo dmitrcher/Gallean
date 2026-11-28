@@ -84,6 +84,24 @@ public sealed class ScenarioLoaderTests
         definitions = new GameDefinitionProvider(globalDb);
     }
 
+    private static IReadOnlyList<string> FormatRaceLeaders(WorldState state, IGameDefinitionProvider definitions)
+    {
+        List<string> rows = [];
+
+        foreach (WorldStack stack in state.Stacks.Values)
+        {
+            WorldPlayer owner = state.Players[stack.OwnerId];
+
+            if (owner.Race != WorldRace.Neutral)
+            {
+                (WorldUnit leader, GridPosition _, UnitDefinition _) = stack.GetLeader(definitions);
+                rows.Add($"{stack.Id} {owner.Race} {leader.DefinitionId} level {leader.Level} hp {leader.Hitpoints} xp {leader.Experience} upgrades {stack.PendingLeaderUpgrades}");
+            }
+        }
+
+        return rows;
+    }
+
     private static IReadOnlyList<string> FormatPlayers(ScenarioId scenarioId, WorldState state)
     {
         List<string> rows = [];
@@ -364,7 +382,7 @@ public sealed class ScenarioLoaderTests
     public void Load_S137SC0000_ConfigurationTest()
     {
         ScenarioId scenarioId = new("S137SC0000");
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Mage, new WorldObjectVariant(2), null, LeaderName: null)], WorldDifficulty.Hard, Leader: null);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Mage, new WorldObjectVariant(2), null, LeaderName: "")], WorldDifficulty.Hard, Leader: null);
         Scenario scenario = ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals, configuration);
 
         WorldPlayer expectedNeutral = new(
@@ -851,7 +869,7 @@ public sealed class ScenarioLoaderTests
                     IsPortraitTriggerer: false),
                 new ScenarioEventChangeOwnerEffect(
                     new ScenarioStackReference.Stack(new WorldStackId("S095KC0022")),
-                    new WorldSubraceId("S095SR0009"),
+                    new ScenarioEventStackOwner.Subrace(new WorldSubraceId("S095SR0009")),
                     FirstOnly: false,
                     PlayAnimation: false)
             ],
@@ -909,7 +927,7 @@ public sealed class ScenarioLoaderTests
                 new ScenarioEventCreateStackEffect(new ScenarioStackTemplateId("S095TM0004"), new ScenarioLocationId("S095LO0007")),
                 new ScenarioEventChangeOwnerEffect(
                     new ScenarioStackReference.Stack(new WorldStackId("S095KC0029")),
-                    new WorldSubraceId("S095SR0009"),
+                    new ScenarioEventStackOwner.Subrace(new WorldSubraceId("S095SR0009")),
                     FirstOnly: false,
                     PlayAnimation: true),
                 new ScenarioEventEnableEventEffect(new ScenarioEventId("S095EV0009"), false),
@@ -979,7 +997,7 @@ public sealed class ScenarioLoaderTests
                 new ScenarioEventCreateStackEffect(new ScenarioStackTemplateId("S095TM0004"), new ScenarioLocationId("S095LO0007")),
                 new ScenarioEventChangeOwnerEffect(
                     new ScenarioStackReference.Stack(new WorldStackId("S095KC0029")),
-                    new WorldSubraceId("S095SR0009"),
+                    new ScenarioEventStackOwner.Subrace(new WorldSubraceId("S095SR0009")),
                     FirstOnly: false,
                     PlayAnimation: true),
                 new ScenarioEventPopupEffect(
@@ -987,7 +1005,8 @@ public sealed class ScenarioLoaderTests
                     ScenarioEventPopupAudience.Triggerer,
                     new ScenarioEventPortraitId("G000UU6108"),
                     IsPortraitLeft: false,
-                    IsPortraitTriggerer: false)
+                    IsPortraitTriggerer: false),
+                new ScenarioEventEnableEventEffect(new ScenarioEventId("S095EV0019"), false)
             ],
             Enabled: true,
             OccurOnce: true,
@@ -1208,12 +1227,12 @@ public sealed class ScenarioLoaderTests
                 new ScenarioEventEnableEventEffect(new ScenarioEventId("S139EV0010"), true),
                 new ScenarioEventChangeOwnerEffect(
                     new ScenarioStackReference.Template(new ScenarioStackTemplateId("S139TM0000")),
-                    new WorldSubraceId("S139SR0000"),
+                    new ScenarioEventStackOwner.Subrace(new WorldSubraceId("S139SR0000")),
                     FirstOnly: true,
                     PlayAnimation: true),
                 new ScenarioEventChangeOwnerEffect(
                     new ScenarioStackReference.Stack(new WorldStackId("S139KC004c")),
-                    new WorldSubraceId("S139SR0000"),
+                    new ScenarioEventStackOwner.Subrace(new WorldSubraceId("S139SR0000")),
                     FirstOnly: true,
                     PlayAnimation: true)
             ],
@@ -1247,6 +1266,21 @@ public sealed class ScenarioLoaderTests
                     new ScenarioEventPortraitId("G000UU6117"),
                     IsPortraitLeft: true,
                     IsPortraitTriggerer: false),
+                new ScenarioEventChangeOwnerEffect(
+                    new ScenarioStackReference.Stack(new WorldStackId("S114KC0053")),
+                    ScenarioEventStackOwner.Triggerer.Instance,
+                    FirstOnly: true,
+                    PlayAnimation: false),
+                new ScenarioEventChangeOwnerEffect(
+                    new ScenarioStackReference.Stack(new WorldStackId("S114KC0049")),
+                    ScenarioEventStackOwner.Triggerer.Instance,
+                    FirstOnly: true,
+                    PlayAnimation: false),
+                new ScenarioEventChangeOwnerEffect(
+                    new ScenarioStackReference.Stack(new WorldStackId("S114KC004d")),
+                    ScenarioEventStackOwner.Triggerer.Instance,
+                    FirstOnly: true,
+                    PlayAnimation: false),
                 new ScenarioEventPopupEffect(
                     new ScenarioTextId("S114EV0016:POPUP_TXT:4"),
                     ScenarioEventPopupAudience.Triggerer,
@@ -2468,9 +2502,11 @@ public sealed class ScenarioLoaderTests
         UnitDefinitionId u5354 = new("G000UU5354");
 
         UnitGrid<ScenarioStackTemplateUnit> expectedUnits = new UnitGrid<ScenarioStackTemplateUnit>.Builder()
-            .Place(new ScenarioStackTemplateUnit(u5003, 140, 1, []), GridPosition.FrontBottom, false)
-            .Place(new ScenarioStackTemplateUnit(u0006, 45, 1, []), GridPosition.BackBottom, false)
-            .Place(new ScenarioStackTemplateUnit(u5354, 135, 1, []), GridPosition.BackCenter, false)
+            .Place(new ScenarioStackTemplateUnit(u5003, 140, 1, [], null), GridPosition.FrontBottom, false)
+            .Place(new ScenarioStackTemplateUnit(u0006, 45, 1, [], null), GridPosition.BackBottom, false)
+            .Place(new ScenarioStackTemplateUnit(u5354, 135, 1, [], new ScenarioUnitName(new ScenarioTextId("S095TM0001:NAME_TXT:0"))), GridPosition.BackCenter, false)
+            .Place(new ScenarioStackTemplateUnit(u5003, 140, 1, [], null), GridPosition.FrontTop, false)
+            .Place(new ScenarioStackTemplateUnit(u0006, 45, 1, [], null), GridPosition.BackTop, false)
             .Build();
 
         Assert.That(scenario.Provider.GetStackTemplate(new ScenarioStackTemplateId("S095TM0001")), Is.EqualTo(
@@ -2497,13 +2533,13 @@ public sealed class ScenarioLoaderTests
         UnitModifierDefinitionId leadershipModifier = new("G000UM9031");
 
         UnitGrid<ScenarioStackTemplateUnit> expectedUnits = new UnitGrid<ScenarioStackTemplateUnit>.Builder()
-            .Place(new ScenarioStackTemplateUnit(u0159, 500, 4, []), GridPosition.FrontBottom, true)
-            .Place(new ScenarioStackTemplateUnit(u0040, 275, 4, []), GridPosition.FrontCenter, false)
+            .Place(new ScenarioStackTemplateUnit(u0159, 500, 4, [], null), GridPosition.FrontBottom, true)
+            .Place(new ScenarioStackTemplateUnit(u0040, 275, 4, [], null), GridPosition.FrontCenter, false)
             .Place(
-                new ScenarioStackTemplateUnit(u0046, 215, 16, [UnitModifier.FromScenario(leadershipModifier), UnitModifier.FromScenario(leadershipModifier)]),
+                new ScenarioStackTemplateUnit(u0046, 215, 16, [UnitModifier.FromScenario(leadershipModifier), UnitModifier.FromScenario(leadershipModifier)], new ScenarioUnitName(new ScenarioTextId("S142TM000d:NAME_TXT:0"))),
                 GridPosition.BackCenter,
                 false)
-            .Place(new ScenarioStackTemplateUnit(u0158, 400, 4, []), GridPosition.FrontTop, true)
+            .Place(new ScenarioStackTemplateUnit(u0158, 400, 4, [], null), GridPosition.FrontTop, true)
             .Build();
 
         Assert.That(scenario.Provider.GetStackTemplate(new ScenarioStackTemplateId("S142TM000d")), Is.EqualTo(
@@ -3202,7 +3238,7 @@ public sealed class ScenarioLoaderTests
             new WorldInventory([gem]),
             PendingLeaderUpgrades: 1,
             BattlesWon: 7);
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: null)], WorldDifficulty.Average, scenarioLeader);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: "")], WorldDifficulty.Average, scenarioLeader);
         Scenario scenario = ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals, configuration);
 
         UnitGrid<WorldUnit> expectedUnits = new UnitGrid<WorldUnit>.Builder()
@@ -3387,7 +3423,7 @@ public sealed class ScenarioLoaderTests
     public void Load_S217SC0000_ConfiguredRaceTest()
     {
         ScenarioId scenarioId = new("S217SC0000");
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Guildmaster, new WorldObjectVariant(3), null, LeaderName: null)], WorldDifficulty.Hard, Leader: null);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Guildmaster, new WorldObjectVariant(3), null, LeaderName: "")], WorldDifficulty.Hard, Leader: null);
         Scenario scenario = ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals, configuration);
 
         Assert.That(FormatPlayers(scenarioId, scenario.State), Is.EqualTo([
@@ -3401,7 +3437,7 @@ public sealed class ScenarioLoaderTests
     public void Load_S217SC0000_NeutralRaceTest()
     {
         ScenarioId scenarioId = new("S217SC0000");
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Neutral, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: null)], WorldDifficulty.Average, Leader: null);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Neutral, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: "")], WorldDifficulty.Average, Leader: null);
 
         InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals, configuration));
 
@@ -3412,7 +3448,7 @@ public sealed class ScenarioLoaderTests
     public void Load_S217SC0000_MissingRaceTest()
     {
         ScenarioId scenarioId = new("S217SC0000");
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Undead, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: null)], WorldDifficulty.Average, Leader: null);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Undead, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: "")], WorldDifficulty.Average, Leader: null);
 
         InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals, configuration));
 
@@ -3425,8 +3461,8 @@ public sealed class ScenarioLoaderTests
         ScenarioId scenarioId = new("S217SC0000");
         ScenarioConfiguration configuration = new(
             [
-                new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Mage, new WorldObjectVariant(2), null, LeaderName: null),
-                new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Guildmaster, new WorldObjectVariant(1), null, LeaderName: null)
+                new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Mage, new WorldObjectVariant(2), null, LeaderName: ""),
+                new ScenarioPlayerConfiguration(WorldRace.Elf, LordCategory.Guildmaster, new WorldObjectVariant(1), null, LeaderName: "")
             ],
             WorldDifficulty.Easy,
             Leader: null);
@@ -3449,8 +3485,8 @@ public sealed class ScenarioLoaderTests
         ScenarioId scenarioId = new("S217SC0000");
         ScenarioConfiguration configuration = new(
             [
-                new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: null),
-                new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Mage, new WorldObjectVariant(1), null, LeaderName: null)
+                new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), null, LeaderName: ""),
+                new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Mage, new WorldObjectVariant(1), null, LeaderName: "")
             ],
             WorldDifficulty.Average,
             Leader: null);
@@ -4064,7 +4100,7 @@ public sealed class ScenarioLoaderTests
     [Test]
     public void StartingLeaderTest()
     {
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU0019"), LeaderName: null)], WorldDifficulty.Average, Leader: null);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU0019"), LeaderName: "")], WorldDifficulty.Average, Leader: null);
         Scenario scenario = ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, new ScenarioId("S201SC0000"), definitions, globals, configuration);
 
         UnitGrid<WorldUnit> expectedUnits = new UnitGrid<WorldUnit>.Builder()
@@ -4105,7 +4141,7 @@ public sealed class ScenarioLoaderTests
     [Test]
     public void LeaderNameTest()
     {
-        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU0019"), new LiteralUnitName("Aldric"))], WorldDifficulty.Average, Leader: null);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU0019"), "  Aldric ")], WorldDifficulty.Average, Leader: null);
         Scenario scenario = ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, new ScenarioId("S201SC0000"), definitions, globals, configuration);
 
         UnitGrid<WorldUnit> expectedUnits = new UnitGrid<WorldUnit>.Builder()
@@ -4141,5 +4177,145 @@ public sealed class ScenarioLoaderTests
             PendingLeaderUpgrades: 9,
             BattlesWon: 0,
             SourceTemplateId: null)));
+    }
+
+    [Test]
+    public void LeaderNameTooLongTest()
+    {
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(0), new UnitDefinitionId("G000UU0019"), "Aldric the Unyielding")], WorldDifficulty.Average, Leader: null);
+
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, new ScenarioId("S201SC0000"), definitions, globals, configuration));
+
+        Assert.That(ex.Message, Is.EqualTo("Leader name 'Aldric the Unyielding' is too long."));
+    }
+
+    [Test]
+    public void ChangeOwnerTriggererEventTest()
+    {
+        ScenarioId scenarioId = new("S236SC0000");
+        Scenario scenario = ScenarioLoader.Load(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals);
+
+        ScenarioEventDefinition scenarioEvent = scenario.Provider.GetEvent(new ScenarioEventId("S236EV001b"));
+
+        Assert.That(scenarioEvent, Is.EqualTo(new ScenarioEventDefinition(
+            new ScenarioEventId("S236EV001b"),
+            [WorldRace.Human, WorldRace.Dwarf, WorldRace.Undead, WorldRace.Heretic],
+            [WorldRace.Human, WorldRace.Dwarf, WorldRace.Undead, WorldRace.Heretic],
+            [new ScenarioEventEnteringZoneCondition(new ScenarioLocationId("S236LO000e"))],
+            [
+                new ScenarioEventPopupEffect(
+                    new ScenarioTextId("S236EV001b:POPUP_TXT:0"),
+                    ScenarioEventPopupAudience.Triggerer,
+                    new ScenarioEventPortraitId("G000UU0156"),
+                    IsPortraitLeft: true,
+                    IsPortraitTriggerer: false),
+                new ScenarioEventChangeOwnerEffect(
+                    new ScenarioStackReference.Stack(new WorldStackId("S236KC0048")),
+                    ScenarioEventStackOwner.Triggerer.Instance,
+                    FirstOnly: false,
+                    PlayAnimation: false)
+            ],
+            Enabled: true,
+            OccurOnce: true,
+            Chance: 100,
+            Order: 0)));
+    }
+
+    [Test]
+    public void Load_S132SC0000_StackTemplate_S132TM0000_Test()
+    {
+        ScenarioId scenarioId = new("S132SC0000");
+        Scenario scenario = ScenarioLoader.Load(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals);
+
+        UnitDefinitionId u0080 = new("G000UU0080");
+        UnitDefinitionId u0087 = new("G000UU0087");
+        UnitDefinitionId u5283 = new("G000UU5283");
+
+        UnitGrid<ScenarioStackTemplateUnit> expectedUnits = new UnitGrid<ScenarioStackTemplateUnit>.Builder()
+            .Place(new ScenarioStackTemplateUnit(u0087, 170, 2, [], null), GridPosition.FrontBottom, false)
+            .Place(new ScenarioStackTemplateUnit(u0080, 45, 1, [], null), GridPosition.BackBottom, false)
+            .Place(new ScenarioStackTemplateUnit(u5283, 325, 8, [], new ScenarioUnitName(new ScenarioTextId("S132TM0000:NAME_TXT:0"))), GridPosition.BackCenter, false)
+            .Place(new ScenarioStackTemplateUnit(u0087, 170, 2, [], null), GridPosition.FrontTop, false)
+            .Place(new ScenarioStackTemplateUnit(u0080, 45, 1, [], null), GridPosition.BackTop, false)
+            .Build();
+
+        Assert.That(scenario.Provider.GetStackTemplate(new ScenarioStackTemplateId("S132TM0000")), Is.EqualTo(
+            new ScenarioStackTemplateDefinition(
+                new ScenarioStackTemplateId("S132TM0000"),
+                new WorldPlayerId(1),
+                new WorldSubraceId("S132SR0000"),
+                expectedUnits,
+                WorldStackOrder.Stand.Instance,
+                Direction: null,
+                AiPriority: 3)));
+    }
+
+    [Test]
+    public void Load_S132SC0000_StackTemplate_S132TM0002_Test()
+    {
+        ScenarioId scenarioId = new("S132SC0000");
+        Scenario scenario = ScenarioLoader.Load(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals);
+
+        UnitDefinitionId u8005 = new("G000UU8005");
+        UnitDefinitionId u8105 = new("G000UU8105");
+
+        UnitGrid<ScenarioStackTemplateUnit> expectedUnits = new UnitGrid<ScenarioStackTemplateUnit>.Builder()
+            .Place(new ScenarioStackTemplateUnit(u8005, 200, 1, [], null), GridPosition.FrontBottom, false)
+            .Place(new ScenarioStackTemplateUnit(u8105, 200, 1, [], new ScenarioUnitName(new ScenarioTextId("S132TM0002:NAME_TXT:0"))), GridPosition.FrontCenter, false)
+            .Place(new ScenarioStackTemplateUnit(u8005, 200, 1, [], null), GridPosition.FrontTop, false)
+            .Build();
+
+        Assert.That(scenario.Provider.GetStackTemplate(new ScenarioStackTemplateId("S132TM0002")), Is.EqualTo(
+            new ScenarioStackTemplateDefinition(
+                new ScenarioStackTemplateId("S132TM0002"),
+                new WorldPlayerId(3),
+                new WorldSubraceId("S132SR0002"),
+                expectedUnits,
+                WorldStackOrder.Normal.Instance,
+                Direction: null,
+                AiPriority: 3)));
+    }
+
+    [Test]
+    public void Load_S107SC0000_StackTemplate_S107TM0001_Test()
+    {
+        ScenarioId scenarioId = new("S107SC0000");
+        Scenario scenario = ScenarioLoader.Load(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals);
+
+        UnitDefinitionId u0020 = new("G000UU0020");
+
+        UnitGrid<ScenarioStackTemplateUnit> expectedUnits = new UnitGrid<ScenarioStackTemplateUnit>.Builder()
+            .Place(new ScenarioStackTemplateUnit(u0020, 90, 1, [], new ScenarioUnitName(new ScenarioTextId("S107TM0001:NAME_TXT:0"))), GridPosition.BackCenter, false)
+            .Build();
+
+        Assert.That(scenario.Provider.GetStackTemplate(new ScenarioStackTemplateId("S107TM0001")), Is.EqualTo(
+            new ScenarioStackTemplateDefinition(
+                new ScenarioStackTemplateId("S107TM0001"),
+                new WorldPlayerId(1),
+                new WorldSubraceId("S107SR0000"),
+                expectedUnits,
+                WorldStackOrder.Normal.Instance,
+                Direction: null,
+                AiPriority: 3)));
+    }
+
+    [Test]
+    public void Load_S095SC0000_LeaderTest()
+    {
+        ScenarioId scenarioId = new("S095SC0000");
+        ScenarioLeader leader = new(
+            new WorldUnit(new WorldUnitId("Hero"), new UnitDefinitionId("G000UU0019"), Hitpoints: 150, Experience: 0, Level: 10, [], Name: null, IsTypeLocked: false),
+            LeaderEquipment.Empty,
+            WorldInventory.Empty,
+            PendingLeaderUpgrades: 0,
+            BattlesWon: 0);
+        ScenarioConfiguration configuration = new([new ScenarioPlayerConfiguration(WorldRace.Human, LordCategory.Warrior, new WorldObjectVariant(1), null, LeaderName: "")], WorldDifficulty.Hard, leader);
+        Scenario scenario = ScenarioLoader.Create(globalDb, scenarioDb, campaignDb, scenarioId, definitions, globals, configuration);
+
+        Assert.That(FormatRaceLeaders(scenario.State, definitions), Is.EqualTo([
+            "S095KC0000 Human G000UU0019 level 10 hp 285 xp 0 upgrades 0",
+            "S095KC0001 Heretic G000UU0070 level 7 hp 240 xp 0 upgrades 6",
+            "S095KC001e Heretic G000UU0072 level 3 hp 85 xp 0 upgrades 2"
+        ]));
     }
 }

@@ -131,7 +131,20 @@ internal partial class WorldEngine
                 }
             }
 
-            return Empty(context.State);
+            ScenarioStackDestination? destination = FindNearestDestination(
+                location.Position.GetAdjacentPositions(),
+                plan,
+                profile,
+                stack.Position);
+
+            if (destination is not null)
+            {
+                return Relocate(stack, destination.Path, destination.Position, finalDirection: null, context.State);
+            }
+            else
+            {
+                return Empty(context.State);
+            }
         }
 
         public ScenarioEventEffectResult Visit(ScenarioEventMoveBesideEffect effect, ScenarioEventEffectContext context)
@@ -297,12 +310,24 @@ internal partial class WorldEngine
                 return Empty(context.State);
             }
 
+            WorldStack? triggerer = ScenarioEventTriggererCalculator.FindStack(context.TriggeredEvent.Trigger, context.State);
+            WorldSubraceId? subraceId = effect.Owner switch
+            {
+                ScenarioEventStackOwner.Subrace owner => owner.Id,
+                ScenarioEventStackOwner.Triggerer => triggerer?.SubraceId
+            };
+
+            if (subraceId is null)
+            {
+                return Empty(context.State);
+            }
+
             if (effect.FirstOnly)
             {
                 instances = [instances[0]];
             }
 
-            WorldSubrace subrace = context.State.Subraces[effect.Subrace];
+            WorldSubrace subrace = context.State.Subraces[subraceId.Value];
             WorldState state = context.State;
             List<WorldEvent> events = [];
 
@@ -380,7 +405,7 @@ internal partial class WorldEngine
         {
             WorldUnitGroup? target = effect.Target switch
             {
-                ScenarioEventGiveItemTarget.Triggerer => GetTriggererStack(),
+                ScenarioEventGiveItemTarget.Triggerer => GetTriggererStack() ?? GetTriggererCapital(),
                 ScenarioEventGiveItemTarget.TriggererCapital => GetTriggererCapital()
             };
 
@@ -556,20 +581,22 @@ internal partial class WorldEngine
         public override EventRuleResult<WorldEvent> Visit(WorldScenarioEventTriggeringEvent ev, WorldState state)
         {
             ScenarioEventDefinition definition = Context.Scenario.GetEvent(ev.EventId);
-            List<WorldEvent> events = [];
 
-            foreach (ScenarioEventEffect effect in definition.Effects)
+            if (definition.Effects.IsEmpty)
             {
-                ScenarioEventEffectContext effectContext = new(ev, state);
-                ScenarioEventEffectResult result = effect.Accept(this, effectContext);
-
-                state = result.State;
-                events.AddRange(result.Events);
+                return EventRuleResult<WorldEvent>.Empty;
             }
 
-            List<WorldEvent> checks = [];
+            return EventRuleResult<WorldEvent>.Append(new WorldScenarioEffectEvent(ev, definition.Effects[0], definition.Effects[1..], []));
+        }
 
-            foreach (WorldEvent effectEvent in events)
+        public override EventRuleResult<WorldEvent> Visit(WorldScenarioEffectEvent ev, WorldState state)
+        {
+            ScenarioEventEffectContext effectContext = new(ev.TriggeredEvent, state);
+            ScenarioEventEffectResult result = ev.Effect.Accept(this, effectContext);
+            List<WorldScenarioCheckEvent> checks = [.. ev.Checks];
+
+            foreach (WorldEvent effectEvent in result.Events)
             {
                 switch (effectEvent)
                 {
@@ -582,7 +609,16 @@ internal partial class WorldEngine
                 }
             }
 
-            return new EventRuleResult<WorldEvent>(false, [.. events, .. checks]);
+            if (!ev.RemainingEffects.IsEmpty)
+            {
+                WorldScenarioEffectEvent nextEffectEvent = new(ev.TriggeredEvent, ev.RemainingEffects[0], ev.RemainingEffects[1..], [.. checks]);
+
+                return EventRuleResult<WorldEvent>.Consume([.. result.Events, nextEffectEvent]);
+            }
+            else
+            {
+                return EventRuleResult<WorldEvent>.Consume([.. result.Events, .. checks]);
+            }
         }
 
         private static ScenarioEventEffectResult Cast(
@@ -669,7 +705,7 @@ internal partial class WorldEngine
             foreach (((ScenarioStackTemplateUnit unit, GridPosition position), WorldUnitId id) in templateUnits.GetUnits().Zip(ids))
             {
                 UnitDefinition definition = context.Definitions.GetUnit(unit.DefinitionId);
-                UnitName? name = LeaderNameCalculator.TryGetName(definition, context.Definitions, context.Random);
+                UnitName? name = unit.Name ?? LeaderNameCalculator.TryGetName(definition, context.Definitions, context.Random);
 
                 builder.PlaceUnit(new WorldUnit(id, unit.DefinitionId, unit.Hitpoints, Experience: 0, unit.Level, unit.Modifiers, name, IsTypeLocked: false), position);
             }
@@ -756,18 +792,20 @@ internal partial class WorldEngine
                 profile,
                 stack.Position);
 
-            if (destination is null)
+            if (destination is not null)
+            {
+                WorldStackDirection direction = StackStepCalculator.GetDirection(destination.Position, triggerer.Position);
+
+                result = Relocate(stack, destination.Path, destination.Position, direction, state);
+
+                return true;
+            }
+            else
             {
                 result = Empty(state);
 
                 return false;
             }
-
-            WorldStackDirection direction = StackStepCalculator.GetDirection(destination.Position, triggerer.Position);
-
-            result = Relocate(stack, destination.Path, destination.Position, direction, state);
-
-            return true;
         }
 
         private static ScenarioStackDestination? FindNearestDestination(

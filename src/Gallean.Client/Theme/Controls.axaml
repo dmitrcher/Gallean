@@ -1363,7 +1363,7 @@
               <DockPanel Grid.Row="0"
                          HorizontalAlignment="Center"
                          Margin="20,20,20,0"
-                         IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                         IsVisible="{TemplateBinding Title, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel DockPanel.Dock="Right"
                             Orientation="Horizontal"
                             VerticalAlignment="Center"
@@ -1380,7 +1380,7 @@
                   <local:OutlinedTextBlock Text="{TemplateBinding Subtitle}" Classes="h4" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
                   <local:OutlinedTextBlock Text=")" Classes="h4" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
                 </StackPanel>
-                <local:OutlinedTextBlock Text="{TemplateBinding Title}"
+                <local:OutlinedTextBlock local:TextRuns.Spans="{TemplateBinding Title}"
                                          Classes="h3"
                                          Foreground="{StaticResource ModalTitleBrush}"
                                          TextTrimming="CharacterEllipsis" />
@@ -1525,11 +1525,30 @@
     <Setter Property="FontFamily" Value="{StaticResource FontFamilySans}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizeSm}" />
   </Style>
+  <Style Selector="ListBox.select-list ListBoxItem TextBlock.row-author">
+    <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    <Setter Property="FontFamily" Value="{StaticResource FontFamilySans}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeXs}" />
+  </Style>
   <Style Selector="ListBox.select-list ListBoxItem TextBlock.row-title">
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
   </Style>
   <Style Selector="ListBox.select-list ListBoxItem:selected TextBlock.row-title">
     <Setter Property="Foreground" Value="{StaticResource ScenarioSelectAccentBrush}" />
+  </Style>
+  <Style Selector="ListBox.select-list ListBoxItem Border.row-tag">
+    <Setter Property="Margin" Value="8,-3,0,-3" />
+    <Setter Property="TextBlock.BaselineOffset" Value="9" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="Background" Value="{StaticResource PermanentModifierFaceGradientBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PermanentModifierBorderGradientBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusXl}" />
+  </Style>
+  <Style Selector="ListBox.select-list ListBoxItem Border.row-tag > TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    <Setter Property="FontFamily" Value="{StaticResource FontFamilySans}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeXs}" />
   </Style>
 
   <Style Selector="Border.upgrade-badge">

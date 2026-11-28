@@ -4,17 +4,14 @@ using Avalonia.Media;
 
 namespace Gallean.Client;
 
-internal sealed class MinimapVisual : AbstractAnimatedVisual
+internal sealed partial class MinimapVisual : AbstractAnimatedVisual
 {
-    public static readonly StyledProperty<double> MapScaleProperty =
-        AvaloniaProperty.Register<MinimapVisual, double>(nameof(MapScale), 1.0);
-
     private readonly MinimapRenderer renderer = new();
     private WorldCamera? camera;
     private bool dragging;
     private Point lastCameraCenter;
     private double lastCameraZoom = double.NaN;
-    private WorldScreenSnapshot? lastSnapshot;
+    private WorldRenderState? lastWorldState;
     private bool redrawRequested = true;
     private WorldScreenSnapshotWorker snapshotWorker = null!;
 
@@ -26,14 +23,14 @@ internal sealed class MinimapVisual : AbstractAnimatedVisual
 
     static MinimapVisual()
     {
-        AffectsRender<MinimapVisual>(MapScaleProperty);
+        AffectsRender<MinimapVisual>(MapScaleProperty, MapAspectRatioProperty);
     }
 
-    public double MapScale
-    {
-        get => GetValue(MapScaleProperty);
-        set => SetValue(MapScaleProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = 1.0)]
+    public partial double MapScale { get; set; }
+
+    [GeneratedStyledProperty(DefaultValue = 2.0)]
+    public partial double MapAspectRatio { get; set; }
 
     public void Attach(WorldCamera worldCamera, WorldScreenSnapshotWorker worker)
     {
@@ -83,6 +80,7 @@ internal sealed class MinimapVisual : AbstractAnimatedVisual
 
     protected override void OnFrame(TimeSpan frameTime)
     {
+        WorldRenderState? worldState = snapshotWorker.Current?.WorldState;
         bool redraw = false;
 
         if (redrawRequested)
@@ -95,7 +93,7 @@ internal sealed class MinimapVisual : AbstractAnimatedVisual
             redraw = true;
         }
 
-        if (!ReferenceEquals(snapshotWorker.Current, lastSnapshot))
+        if (!ReferenceEquals(worldState, lastWorldState))
         {
             redraw = true;
         }
@@ -110,7 +108,7 @@ internal sealed class MinimapVisual : AbstractAnimatedVisual
                 lastCameraZoom = camera.Zoom;
             }
 
-            lastSnapshot = snapshotWorker.Current;
+            lastWorldState = worldState;
             InvalidateVisual();
         }
     }
@@ -140,8 +138,8 @@ internal sealed class MinimapVisual : AbstractAnimatedVisual
 
     private MinimapLayout? ComputeLayout(WorldMap map)
     {
-        double width = Math.Min(Bounds.Width, Bounds.Height * 2) * MapScale;
-        double height = width / 2.0;
+        double width = Math.Min(Bounds.Width, Bounds.Height * MapAspectRatio) * MapScale;
+        double height = width / MapAspectRatio;
 
         if (width > 0 && height > 0)
         {
@@ -177,7 +175,7 @@ internal sealed class MinimapVisual : AbstractAnimatedVisual
             new(0, viewport.Height)
         ];
 
-        List<Point> cells = new(corners.Length);
+        List<Point> cells = [with(corners.Length)];
 
         foreach (Point corner in corners)
         {

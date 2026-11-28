@@ -7,10 +7,8 @@ namespace Gallean.Client;
 
 internal sealed partial class GameView : Window
 {
+    private const int MinAssetPixelScale = 3;
     private const double SceneHeight = 600.0;
-
-    public static readonly StyledProperty<bool> IsWindowedProperty =
-        AvaloniaProperty.Register<GameView, bool>(nameof(IsWindowed), defaultValue: true, defaultBindingMode: BindingMode.TwoWay);
 
     private readonly Size minSize;
     private Task? exitSaveTask;
@@ -30,12 +28,8 @@ internal sealed partial class GameView : Window
 
     internal ItemsControl ScreenHost => Surface.ScreenHost;
 
-    public bool IsWindowed
-    {
-        get => GetValue(IsWindowedProperty);
-        set => SetValue(IsWindowedProperty, value);
-    }
-
+    [GeneratedStyledProperty(DefaultValue = true, DefaultBindingMode = BindingMode.TwoWay)]
+    public partial bool IsWindowed { get; set; }
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
@@ -56,7 +50,14 @@ internal sealed partial class GameView : Window
 
         e.Cancel = true;
 
-        if (exitSaveTask is null)
+        if (e.CloseReason == WindowCloseReason.WindowClosing)
+        {
+            if (game.TopScreen is not ExitPromptViewModel)
+            {
+                game.OpenExitPromptCommand.Execute(null);
+            }
+        }
+        else if (exitSaveTask is null)
         {
             exitSaveTask = SaveAndCloseAsync(game);
             exitSaveTask.FileAndForget();
@@ -70,6 +71,14 @@ internal sealed partial class GameView : Window
         Close();
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        ScalingChanged -= OnScalingChanged;
+        PositionChanged -= OnPositionChanged;
+        Resized -= OnResized;
+
+        base.OnClosed(e);
+    }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
@@ -115,12 +124,24 @@ internal sealed partial class GameView : Window
     {
         Screen? screen = Screens.ScreenFromWindow(this);
 
-        if (screen is null)
+        if (screen is not null)
         {
-            return;
-        }
+            if (WindowState != WindowState.FullScreen)
+            {
+                FitToWorkingArea(screen.WorkingArea);
+            }
+            else
+            {
+                MinWidth = 0;
+                MinHeight = 0;
+            }
 
-        PixelRect area = WindowState == WindowState.FullScreen ? screen.Bounds : screen.WorkingArea;
+            UpdateAssetPixelScale(screen);
+        }
+    }
+
+    private void FitToWorkingArea(PixelRect area)
+    {
         PixelSize areaPixels = area.Size;
         Size areaSize = areaPixels.ToSize(DesktopScaling);
         Size frameSize = FrameSize ?? ClientSize;
@@ -148,19 +169,18 @@ internal sealed partial class GameView : Window
                     Math.Max(area.Y, Math.Min(Position.Y, area.Bottom - pixelSize.Height)));
             }
         }
-
-        UpdateAssetPixelScale(screen);
     }
 
     private void UpdateAssetPixelScale(Screen screen)
     {
-        IAssetProvider? assets = AssetScope.GetOptionalAssets(this);
+        IAssetProvider? assets = AssetScope.GetAssets(this);
 
         if (assets is not null)
         {
-            int maxPixelScale = (int)Math.Ceiling(screen.Bounds.Height / SceneHeight);
+            int pixelScale = (int)Math.Ceiling(screen.Bounds.Height / SceneHeight);
+            pixelScale = Math.Max(pixelScale, MinAssetPixelScale);
 
-            assets.SetMaxPixelScale(maxPixelScale);
+            assets.SetMaxPixelScale(pixelScale);
         }
     }
 }

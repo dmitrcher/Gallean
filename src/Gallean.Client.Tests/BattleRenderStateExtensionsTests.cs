@@ -1,3 +1,5 @@
+using Gallean.Configuration;
+
 namespace Gallean.Client.Tests;
 
 public sealed class BattleRenderStateExtensionsTests
@@ -9,7 +11,7 @@ public sealed class BattleRenderStateExtensionsTests
             DefinitionId: new UnitDefinitionId("DEF"),
             Race: WorldRace.Human,
             DeathAnimation: UnitDeathAnimation.Human,
-            Footprint: new BattleGridFootprint(BattleSide.Defender, GridPosition.FrontCenter, IsLarge: false),
+            Footprint: new BattleGridFootprint(BattlePosition.Right, GridPosition.FrontCenter, IsLarge: false),
             Facing: BattleSide.Defender,
             IdleOffset: idleOffset,
             CorpseVariant: 0,
@@ -60,6 +62,7 @@ public sealed class BattleRenderStateExtensionsTests
         BattleRenderState.Unit[] units = [Unit(1, TimeSpan.FromTicks(7676067)), Unit(2, TimeSpan.FromTicks(666057))];
         BattleRenderState state = new(
             new AssetSpriteKey.BattleBackground(new AssetSpriteKey.BattleLocation.Terrain(WorldMapTerrain.Human), 1),
+            new BattleMarkerConfiguration(0.5, 0.5),
             units,
             Placeholders: [],
             HitTargets: [],
@@ -73,6 +76,7 @@ public sealed class BattleRenderStateExtensionsTests
         BattleRenderState.Unit[] units1 = [Unit(1, TimeSpan.FromTicks(7676067)), Unit(2, TimeSpan.FromTicks(-992000000))];
         Assert.That(complete, Is.EqualTo(new BattleRenderState(
             new AssetSpriteKey.BattleBackground(new AssetSpriteKey.BattleLocation.Terrain(WorldMapTerrain.Human), 1),
+            new BattleMarkerConfiguration(0.5, 0.5),
             units1,
             Placeholders: [],
             HitTargets: [],
@@ -88,6 +92,7 @@ public sealed class BattleRenderStateExtensionsTests
         BattleRenderState.Unit[] units = [Unit(1, TimeSpan.FromTicks(7676067))];
         BattleRenderState state = new(
             new AssetSpriteKey.BattleBackground(new AssetSpriteKey.BattleLocation.Terrain(WorldMapTerrain.Human), 1),
+            new BattleMarkerConfiguration(0.5, 0.5),
             units,
             Placeholders: [],
             HitTargets: [],
@@ -101,6 +106,7 @@ public sealed class BattleRenderStateExtensionsTests
         BattleRenderState.Unit[] units1 = [Unit(1, TimeSpan.FromTicks(7676067))];
         Assert.That(complete, Is.EqualTo(new BattleRenderState(
             new AssetSpriteKey.BattleBackground(new AssetSpriteKey.BattleLocation.Terrain(WorldMapTerrain.Human), 1),
+            new BattleMarkerConfiguration(0.5, 0.5),
             units1,
             Placeholders: [],
             HitTargets: [],

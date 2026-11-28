@@ -4,20 +4,17 @@ using Avalonia.Media;
 
 namespace Gallean.Client;
 
-internal sealed class CapitalBackdropVisual : Control
+internal sealed partial class CapitalBackdropVisual : Control
 {
     private const double BlurStrength = 30;
     private const double EdgeFadeWidth = 0.015;
-
-    public static readonly StyledProperty<AssetSpriteKey.CapitalBackground?> SpriteKeyProperty =
-        AvaloniaProperty.Register<CapitalBackdropVisual, AssetSpriteKey.CapitalBackground?>(nameof(SpriteKey));
 
     private AssetCache<Sprite>.Lease? lease;
     private Sprite? sprite;
 
     static CapitalBackdropVisual()
     {
-        AffectsRender<CapitalBackdropVisual>(SpriteKeyProperty);
+        AffectsRender<CapitalBackdropVisual>(SpriteKeyProperty, CanvasSizeProperty);
     }
 
     public CapitalBackdropVisual()
@@ -25,11 +22,11 @@ internal sealed class CapitalBackdropVisual : Control
         ClipToBounds = true;
     }
 
-    public AssetSpriteKey.CapitalBackground? SpriteKey
-    {
-        get => GetValue(SpriteKeyProperty);
-        set => SetValue(SpriteKeyProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial AssetSpriteKey? SpriteKey { get; set; }
+
+    [GeneratedStyledProperty]
+    public partial Size CanvasSize { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
     {
@@ -61,7 +58,7 @@ internal sealed class CapitalBackdropVisual : Control
     {
         lease?.Dispose();
 
-        IAssetProvider? assets = AssetScope.GetOptionalAssets(this);
+        IAssetProvider? assets = AssetScope.GetAssets(this);
 
         if (SpriteKey is not null && assets is not null)
         {
@@ -81,10 +78,15 @@ internal sealed class CapitalBackdropVisual : Control
 
         if (sprite is not null && Bounds is { Width: > 0, Height: > 0 })
         {
-            Size sourceSize = new(sprite.Metadata.Width, sprite.Metadata.Height);
             Rect bounds = new(Bounds.Size);
-            Vector scale = Stretch.Uniform.CalculateScaling(Bounds.Size, sourceSize);
-            Rect viewport = bounds.CenterRect(new Rect(sourceSize * scale));
+            Vector scale = Stretch.Uniform.CalculateScaling(Bounds.Size, CanvasSize);
+            Rect canvas = bounds.CenterRect(new Rect(CanvasSize * scale));
+
+            Rect viewport = new(
+                canvas.X + (sprite.Metadata.OffsetX * scale.X),
+                canvas.Y + (sprite.Metadata.OffsetY * scale.Y),
+                sprite.Metadata.Width * scale.X,
+                sprite.Metadata.Height * scale.Y);
 
             context.Custom(new CapitalBackdropRenderOperation(bounds, viewport, sprite, BlurStrength, EdgeFadeWidth));
         }

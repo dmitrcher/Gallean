@@ -63,6 +63,18 @@ internal sealed partial class AssetProvider : IAssetProvider, IDisposable
         return animationCache.Acquire(key);
     }
 
+    public Sprite? GetAnimationFrame(AssetAnimationKey key, int index)
+    {
+        AssetSprite<SKImage>? frame = assetSource.TryGetAnimationFrame(key, index);
+
+        if (frame is null)
+        {
+            return null;
+        }
+
+        return CreateSprite(frame, normalLayer: null, depthLayer: null, albedoLayer: null, lights: []);
+    }
+
     public AssetSoundMetadata? GetOptionalSoundMetadata(AssetSoundKey key)
     {
         AssetSoundKey localizedKey = MakeLocalizedSoundKey(key);
@@ -152,7 +164,7 @@ internal sealed partial class AssetProvider : IAssetProvider, IDisposable
     {
         GameSettings settings = gameSettingsSource.Current;
 
-        return key with { Language = key.Language ?? settings.EffectiveLanguage };
+        return key with { Language = key.Language ?? settings.EffectiveAudioLanguage };
     }
 
     private Sprite? LoadSprite(AssetKey key)
@@ -195,7 +207,7 @@ internal sealed partial class AssetProvider : IAssetProvider, IDisposable
         IReadOnlyList<AssetSpriteLayer<SKImage>>? albedoLayers = assetSource.TryGetAnimationLayer(animationKey, AssetSpriteLayerType.Albedo);
         IReadOnlyList<IReadOnlyList<SpriteLight>> lights = SpriteLightBuilder.Build(animation.Frames);
 
-        List<Sprite> sprites = new(animation.Frames.Count);
+        List<Sprite> sprites = [with(animation.Frames.Count)];
 
         for (int index = 0; index < animation.Frames.Count; index++)
         {
@@ -217,6 +229,10 @@ internal sealed partial class AssetProvider : IAssetProvider, IDisposable
         if (key is AssetAnimationKey.StackUnit or AssetAnimationKey.StackBoat)
         {
             return AnimationHitMaskBuilder.Build(metadata, frames);
+        }
+        else if (key is AssetAnimationKey.CapitalBuilding)
+        {
+            return AnimationHitMaskBuilder.Build(metadata, [frames[0]]);
         }
         else
         {

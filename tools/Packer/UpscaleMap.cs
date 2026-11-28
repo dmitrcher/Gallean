@@ -14,13 +14,12 @@ internal static class UpscaleMap
         };
     }
 
-    public static UpscalerType GetUpscaler(AssetKey key)
+    public static UpscalerType GetUpscaler(AssetImageKey key)
     {
         return key switch
         {
             AssetAnimationKey animation => GetAnimationUpscaler(animation),
-            AssetSpriteKey sprite => GetSpriteUpscaler(sprite),
-            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+            AssetSpriteKey sprite => GetSpriteUpscaler(sprite)
         };
     }
 
@@ -33,6 +32,7 @@ internal static class UpscaleMap
             AssetSpriteKey.BattleCorpse => UpscalerType.Mosr,
             AssetSpriteKey.BuildingIcon => UpscalerType.Mosr,
             AssetSpriteKey.CapitalBackground => UpscalerType.Mosr,
+            AssetSpriteKey.CapitalBackgroundV2 => UpscalerType.Mosr,
             AssetSpriteKey.CityShield => UpscalerType.Mosr,
             AssetSpriteKey.Ground => UpscalerType.Mosr,
             AssetSpriteKey.GroundBorder => UpscalerType.Mosr,
@@ -73,6 +73,7 @@ internal static class UpscaleMap
             AssetAnimationKey.BattleUnit => UpscalerType.Vsr,
             AssetAnimationKey.BattleUnitAura => UpscalerType.Vsr,
             AssetAnimationKey.BattleUnitShadow => UpscalerType.Mosr,
+            AssetAnimationKey.BriefingVideo => UpscalerType.Vsr,
             AssetAnimationKey.Capital => UpscalerType.Mosr,
             AssetAnimationKey.BattleBackgroundOverlay => UpscalerType.Mosr,
             AssetAnimationKey.CapitalBackgroundOverlay => UpscalerType.Vsr,

@@ -5,8 +5,16 @@ using Gallean.Engine;
 namespace Gallean.Client;
 
 internal abstract partial class StackTabViewModel
-    : ManagementTabViewModel, IUnitGridSelectionProvider, IDragDropProvider, IDragDropHost
+    : ManagementTabViewModel, IUnitGridSelectionProvider, IInventoryProvider, IDragDropProvider, IDragDropHost
 {
+    public enum UnitActionType
+    {
+        Dismiss,
+        LockType
+    }
+
+    private const int MaxLeaderNameLength = 20;
+
     private readonly UnitGridSelectionViewModel unitSelection;
     private WorldStack? currentStack;
     private WorldGetStackInfoCommand.Result stackInfo = new([], OccupiedLeadership: 0, TotalLeadership: 0);
@@ -24,14 +32,17 @@ internal abstract partial class StackTabViewModel
         unitSelection = new UnitGridSelectionViewModel(gameModel, this);
         UnitGrid = new UnitGridViewModel(gameModel, unitSelection, isFacingLeft: false);
         Equipment = new LeaderEquipmentViewModel(gameModel);
-        Inventory = new InventoryViewModel(gameModel);
+        Inventory = new InventoryViewModel(gameModel, this);
         DragDrop = new DragDropViewModel(gameModel, this);
         DropZones = [SpellDropZone, GroundDropZone, DismissDropZone];
+
+        RegisterSnapshotGatedCommands(DismissCommand, LockTypeCommand, OpenSpellItemsCommand);
     }
 
     public ManagementScreenViewModel Screen { get; }
 
     public override string TabHeader => Tr("Party");
+    public override ResourceSetProjection ResourceProjection => ResourceSetProjection.All;
 
     public UnitGridViewModel UnitGrid { get; }
     public LeaderEquipmentViewModel Equipment { get; }
@@ -55,6 +66,20 @@ internal abstract partial class StackTabViewModel
     [ObservableProperty]
     public partial string StackLeadership { get; private set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial UnitActionType? TargetedAction { get; private set; }
+
+    [ObservableProperty]
+    public partial string? TargetingPromptText { get; private set; }
+
+    async Task IInventoryProvider.InvokeItemAsync(InventorySlotReference source)
+    {
+        if (currentStack is not null)
+        {
+            await InvokeItemAsync(currentStack, source);
+        }
+    }
+
     async Task IDragDropProvider.DropAsync(IDragSourceReference source, IDragTargetReference target)
     {
         if (currentStack is null)
@@ -69,7 +94,7 @@ internal abstract partial class StackTabViewModel
                 break;
 
             case (UnitGridSlotReference sourceSlot, DropZoneReference zone) when zone.Zone == DismissDropZone:
-                ConfirmDisband(currentStack, sourceSlot.Position);
+                await DisbandAsync(currentStack, sourceSlot.Position);
                 break;
 
             case (IItemDragSourceReference itemSource, _):
@@ -81,6 +106,23 @@ internal abstract partial class StackTabViewModel
     void IDragDropProvider.OnDragChanged()
     {
         RefreshView();
+    }
+
+    private async Task InvokeItemAsync(WorldStack stack, InventorySlotReference sourceSlot)
+    {
+        WorldItem? item = sourceSlot.Inventory.GetItem(sourceSlot.Index);
+
+        if (item is not null)
+        {
+            ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
+
+            if (definition.Effect is SpellItemEffect)
+            {
+                await UseSpellItemAsync(stack, item);
+
+                RefreshView();
+            }
+        }
     }
 
     private async Task DropItemAsync(WorldStack stack, IItemDragSourceReference source, IDragTargetReference target)
@@ -124,13 +166,13 @@ internal abstract partial class StackTabViewModel
 
         if (unit is not null)
         {
-            await UseItemAsync(stack.Id, item, new WorldItemTarget.Unit(unit.Id));
+            await UseItemAsync(stack.Id, item, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), unit.Id));
         }
     }
 
     private async Task UseItemAsync(WorldStackId stackId, WorldItem item, WorldItemTarget target)
     {
-        if (await TryDispatchWorldActionAsync(new WorldUseItemCommand(stackId, item.Id, target)))
+        if (await TryDispatchWorldActionAsync(new WorldUseItemCommand(new WorldUnitGroup.Stack(stackId), item.Id, target)))
         {
             ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
 
@@ -165,27 +207,23 @@ internal abstract partial class StackTabViewModel
 
     private async Task UseSpellItemAsync(WorldStack stack, WorldItem item)
     {
-        ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
+        WorldUseItemCommand command = new(new WorldUnitGroup.Stack(stack.Id), item.Id, Target: null);
+        WorldCommandResult commandResult = GameModel.World.DryRunCommand(command);
 
-        if (definition.Effect is not SpellItemEffect effect)
+        if (commandResult.Error is WorldCommandError.SpellTargetInvalid)
         {
-            return;
-        }
-
-        WorldSpellDefinition spell = GameModel.Definitions.GetSpell(effect.SpellId);
-
-        if (spell.AreaRadius is null)
-        {
-            if (await TryDispatchWorldActionAsync(new WorldUseItemCommand(stack.Id, item.Id, Target: null)))
+            if (Game.RootScreen is WorldScreenViewModel world)
             {
-                Game.PlaySound(ItemSoundResolver.ResolveWorld(definition.Category));
                 Screen.Close();
+                world.SelectAction(new WorldCursorAction.UseItem(stack.Id, item.Id));
             }
         }
-        else if (Game.RootScreen is WorldScreenViewModel world)
+        else if (await TryDispatchWorldActionAsync(command))
         {
+            ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
+
+            Game.PlaySound(ItemSoundResolver.ResolveWorld(definition.Category));
             Screen.Close();
-            world.SelectAction(new WorldCursorAction.UseItem(stack.Id, item.Id));
         }
     }
 
@@ -219,6 +257,28 @@ internal abstract partial class StackTabViewModel
         return await TryDispatchWorldActionAsync(command);
     }
 
+    async Task<bool> IUnitGridSelectionProvider.TryInvokeUnitSlotAsync(UnitGridSlotReference target)
+    {
+        if (TargetedAction is not null && currentStack is not null)
+        {
+            await ApplyTargetedActionAsync(TargetedAction.Value, currentStack, target.Position);
+
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    async Task IUnitGridSelectionProvider.InvokeEmptySlotAsync(UnitGridSlotReference target)
+    {
+        if (TargetedAction is not null)
+        {
+            CancelTargeting();
+        }
+    }
+
     void IUnitGridSelectionProvider.OnUnitSelectionChanged()
     {
         RefreshView();
@@ -240,6 +300,16 @@ internal abstract partial class StackTabViewModel
         IDragSourceReference? dragged = DragDrop.Dragged;
 
         UnitGrid.Update(stack.Units, showsPurchaseHints: false, highlight: BuildUnitHighlight(stack, dragged));
+
+        if (TargetedAction is not null)
+        {
+            TargetingPromptText = FormatTargetingPrompt(TargetedAction.Value);
+        }
+        else
+        {
+            TargetingPromptText = null;
+        }
+
         Inventory.Update(stack.Inventory, WorldState.Players[ViewPlayerId].Resources, IsInventoryDropTarget(stack, dragged));
 
         StackLeaderViewModel leader = StackLeaderViewModel.Create(
@@ -253,6 +323,8 @@ internal abstract partial class StackTabViewModel
 
         UpdateDropZones(stack, dragged);
         UpdateDismissDropZone(stack, dragged);
+
+        OpenSpellItemsCommand.NotifyCanExecuteChanged();
     }
 
     private WorldGetStackInfoCommand.Result ResolveStackInfo(WorldStack stack)
@@ -294,6 +366,7 @@ internal abstract partial class StackTabViewModel
         {
             UnitGridSlotReference source => BuildMoveHighlight(stack, source),
             IItemDragSourceReference source => BuildUseItemHighlight(stack, GetItemAt(stack, source)),
+            null when TargetedAction is not null => BuildTargetHighlight(stack, TargetedAction.Value),
             _ => new HashSet<GridPosition>()
         };
     }
@@ -322,6 +395,21 @@ internal abstract partial class StackTabViewModel
         return positions;
     }
 
+    private IReadOnlySet<GridPosition> BuildTargetHighlight(WorldStack stack, UnitActionType type)
+    {
+        HashSet<GridPosition> positions = [];
+
+        foreach ((WorldUnit unit, GridPosition position) in stack.Units.GetUnits())
+        {
+            if (IsActionTarget(type, unit))
+            {
+                positions.Add(position);
+            }
+        }
+
+        return positions;
+    }
+
     private IReadOnlySet<GridPosition> BuildUseItemHighlight(WorldStack stack, WorldItem? item)
     {
         HashSet<GridPosition> positions = [];
@@ -333,7 +421,7 @@ internal abstract partial class StackTabViewModel
 
         foreach ((WorldUnit unit, GridPosition position) in stack.Units.GetUnits())
         {
-            WorldUseItemCommand command = new(stack.Id, item.Id, new WorldItemTarget.Unit(unit.Id));
+            WorldUseItemCommand command = new(new WorldUnitGroup.Stack(stack.Id), item.Id, new WorldItemTarget.Unit(new WorldUnitGroup.Stack(stack.Id), unit.Id));
             WorldCommandResult result = GameModel.World.DryRunCommand(command);
 
             if (!result.Failed)
@@ -399,7 +487,7 @@ internal abstract partial class StackTabViewModel
             unit = stack.Units[source.Position];
         }
 
-        if (unit is not null && CanDisband(unit))
+        if (unit is not null && IsActionTarget(UnitActionType.Dismiss, unit))
         {
             DismissDropZone.Show(Tr("Dismiss {0}", UnitNameResolver.Resolve(unit, GameModel.Definitions, GameModel.Texts)));
         }
@@ -438,7 +526,7 @@ internal abstract partial class StackTabViewModel
             GroundDropZone.Hide();
         }
 
-        if (definition.Effect is SpellItemEffect)
+        if (definition.Effect is SpellItemEffect && CanUseItem(stack, item))
         {
             SpellDropZone.Show(Tr("Use {0}", name));
         }
@@ -448,11 +536,21 @@ internal abstract partial class StackTabViewModel
         }
     }
 
+    private bool CanUseItem(WorldStack stack, WorldItem item)
+    {
+        WorldUseItemCommand command = new(new WorldUnitGroup.Stack(stack.Id), item.Id, null);
+        WorldCommandResult commandResult = GameModel.World.DryRunCommand(command);
+
+        return commandResult.Error is not (WorldCommandError.MissingLeaderAbility or WorldCommandError.UnitDead);
+    }
+
     protected void ShowNoStack()
     {
         currentStack = null;
         stackInfo = new WorldGetStackInfoCommand.Result([], OccupiedLeadership: 0, TotalLeadership: 0);
         HasStack = false;
+        TargetedAction = null;
+        TargetingPromptText = null;
 
         unitSelection.ClearSelection();
         UnitGrid.Update(UnitGrid<WorldUnit>.Empty, showsPurchaseHints: false);
@@ -462,43 +560,252 @@ internal abstract partial class StackTabViewModel
         SpellDropZone.Hide();
         DismissDropZone.Hide();
 
+        OpenSpellItemsCommand.NotifyCanExecuteChanged();
+
         Leader = null;
         StackGridTitle = string.Empty;
         StackLeadership = string.Empty;
     }
 
-    private void ConfirmDisband(WorldStack stack, GridPosition position)
+    [RelayCommand(CanExecute = nameof(CanTargetUnitAction))]
+    private void Dismiss()
+    {
+        BeginTargeting(UnitActionType.Dismiss);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanTargetUnitAction))]
+    private void LockType()
+    {
+        BeginTargeting(UnitActionType.LockType);
+    }
+
+    private bool CanTargetUnitAction()
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private void BeginTargeting(UnitActionType type)
+    {
+        if (HasActionTarget(type))
+        {
+            TargetedAction = type;
+            RefreshView();
+        }
+        else
+        {
+            IconMoniker icon = type switch
+            {
+                UnitActionType.Dismiss => IconMoniker.Delete,
+                UnitActionType.LockType => IconMoniker.Locked
+            };
+
+            string caption = type switch
+            {
+                UnitActionType.Dismiss => Tr("No units can be dismissed"),
+                UnitActionType.LockType => Tr("No units can have their type locked")
+            };
+
+            Game.ShowInfo(icon, caption, null);
+        }
+    }
+
+    public override bool TryCancel()
+    {
+        if (TargetedAction is not null)
+        {
+            CancelTargeting();
+
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelTargeting()
+    {
+        TargetedAction = null;
+        RefreshView();
+    }
+
+    protected override void OnSelectionChanged(bool isSelected)
+    {
+        if (!isSelected && TargetedAction is not null)
+        {
+            TargetedAction = null;
+            RefreshView();
+        }
+    }
+
+    private static string FormatTargetingPrompt(UnitActionType type)
+    {
+        return type switch
+        {
+            UnitActionType.Dismiss => Tr("Select a unit to dismiss it."),
+            UnitActionType.LockType => Tr("Select a unit to lock its type.")
+        };
+    }
+
+    private bool HasActionTarget(UnitActionType type)
+    {
+        foreach (WorldUnitActionInfo unit in stackInfo.Units)
+        {
+            if (GetActionError(type, unit) is null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static WorldCommandError? GetActionError(UnitActionType type, WorldUnitActionInfo unit)
+    {
+        return type switch
+        {
+            UnitActionType.Dismiss => unit.DisbandError,
+            UnitActionType.LockType => unit.LockTypeError
+        };
+    }
+
+    private async Task ApplyTargetedActionAsync(UnitActionType type, WorldStack stack, GridPosition position)
+    {
+        Task action = type switch
+        {
+            UnitActionType.Dismiss => DisbandAsync(stack, position),
+            UnitActionType.LockType => LockTypeAsync(stack, position)
+        };
+
+        await action;
+    }
+
+    private bool IsActionTarget(UnitActionType type, WorldUnit unit)
+    {
+        WorldUnitActionInfo? unitInfo = FindStackUnit(stackInfo, unit.Id);
+
+        return unitInfo is not null && GetActionError(type, unitInfo) is null;
+    }
+
+    private async Task LockTypeAsync(WorldStack stack, GridPosition position)
     {
         WorldUnit? unit = stack.Units[position];
 
         if (unit is not null)
         {
-            WorldStackId disbandStackId = stack.Id;
+            WorldLockUnitTypeCommand command = new(new WorldUnitGroup.Stack(stack.Id), unit.Id);
 
-            Game.OpenScreen(new ConfirmPromptViewModel(
-                Tr("Dismiss unit"),
-                TrSpans("Are you sure you want to dismiss {0:*}?", UnitNameResolver.Resolve(unit, GameModel.Definitions, GameModel.Texts)),
-                Tr("Dismiss"),
-                ConfirmPromptType.Danger,
-                () => DisbandConfirmedAsync(disbandStackId, unit.Id)));
+            if (IsActionTarget(UnitActionType.LockType, unit))
+            {
+                Game.OpenScreen(new ConfirmPromptViewModel(
+                    TrSpans("Lock unit type"),
+                    TrSpans("Lock the type of {0:*}? It will never upgrade to another type and will gain levels instead. This cannot be undone.", UnitNameResolver.Resolve(unit, GameModel.Definitions, GameModel.Texts)),
+                    Tr("Lock"),
+                    ConfirmPromptType.Danger,
+                    () => DispatchLockTypeAsync(command)));
+            }
+            else
+            {
+                await DispatchLockTypeAsync(command);
+            }
         }
     }
 
-    private bool CanDisband(WorldUnit unit)
+    private async Task DispatchLockTypeAsync(WorldLockUnitTypeCommand command)
     {
-        WorldUnitActionInfo? unitInfo = FindStackUnit(stackInfo, unit.Id);
-
-        return unitInfo is not null && unitInfo.DisbandError is null;
+        await TryDispatchWorldActionAsync(command);
+        RefreshView();
     }
 
-    private async Task DisbandConfirmedAsync(WorldStackId disbandStackId, WorldUnitId unitId)
+    private async Task DisbandAsync(WorldStack stack, GridPosition position)
     {
-        if (await TryDispatchWorldActionAsync(new WorldDisbandUnitCommand(new WorldUnitGroup.Stack(disbandStackId), unitId)))
+        WorldUnit? unit = stack.Units[position];
+
+        if (unit is not null)
+        {
+            WorldDisbandUnitCommand command = new(new WorldUnitGroup.Stack(stack.Id), unit.Id);
+
+            if (IsActionTarget(UnitActionType.Dismiss, unit))
+            {
+                Game.OpenScreen(new ConfirmPromptViewModel(
+                    TrSpans("Dismiss unit"),
+                    TrSpans("Are you sure you want to dismiss {0:*}?", UnitNameResolver.Resolve(unit, GameModel.Definitions, GameModel.Texts)),
+                    Tr("Dismiss"),
+                    ConfirmPromptType.Danger,
+                    () => DispatchDisbandAsync(command)));
+            }
+            else
+            {
+                await DispatchDisbandAsync(command);
+            }
+        }
+    }
+
+    private async Task DispatchDisbandAsync(WorldDisbandUnitCommand command)
+    {
+        if (await TryDispatchWorldActionAsync(command))
         {
             unitSelection.ClearSelection();
         }
 
         RefreshView();
+    }
+
+    [RelayCommand]
+    private void RenameLeader()
+    {
+        if (currentStack is not null && Leader is not null)
+        {
+            WorldStackId stackId = currentStack.Id;
+
+            Game.OpenScreen(new TextPromptViewModel(
+                TrSpans("Hero name"),
+                Tr("Enter a new name for your hero."),
+                Leader.Title,
+                Tr("Hero name"),
+                MaxLeaderNameLength,
+                name => RenameLeaderConfirmedAsync(stackId, name)));
+        }
+    }
+
+    private async Task RenameLeaderConfirmedAsync(WorldStackId stackId, string name)
+    {
+        await TryDispatchWorldActionAsync(new WorldRenameLeaderCommand(stackId, name));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenSpellItems))]
+    private void OpenSpellItems()
+    {
+        if (currentStack is not null)
+        {
+            Game.OpenScreen(new SpellItemsViewModel(GameModel, Game, Screen, currentStack.Id));
+        }
+    }
+
+    private bool CanOpenSpellItems()
+    {
+        return currentStack is not null && HasSpellItems(currentStack);
+    }
+
+    private bool HasSpellItems(WorldStack stack)
+    {
+        foreach (WorldItem item in stack.Equipment.Items.Values.Concat(stack.Inventory.Items))
+        {
+            ItemDefinition definition = GameModel.Definitions.GetItem(item.DefinitionId);
+
+            if (definition.Effect is SpellItemEffect)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [RelayCommand]

@@ -17,6 +17,7 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
     private readonly GameLoader gameLoader;
     private readonly GameSaveStore gameSaveStore;
     private readonly LeaderStore leaderStore;
+    private readonly CustomScenarioStore customScenarioStore;
     private readonly GameSettingsStore gameSettingsStore;
     private readonly GameSettingsSource gameSettingsSource;
     private readonly ClientVersion clientVersion;
@@ -35,6 +36,7 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
         GameLoader gameLoader,
         GameSaveStore gameSaveStore,
         LeaderStore leaderStore,
+        CustomScenarioStore customScenarioStore,
         GameSettingsStore gameSettingsStore,
         GameSettingsSource gameSettingsSource,
         ClientVersion clientVersion,
@@ -48,17 +50,17 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
         this.gameLoader = gameLoader;
         this.gameSaveStore = gameSaveStore;
         this.leaderStore = leaderStore;
+        this.customScenarioStore = customScenarioStore;
         this.gameSettingsStore = gameSettingsStore;
         this.clientVersion = clientVersion;
         this.log = log;
         this.random = random;
         this.scheduler = scheduler;
-
         this.gameSettingsSource = gameSettingsSource;
 
         AssetPreloader = assetPreloader;
         Settings = gameSettingsSource.Current;
-        Language = Settings.EffectiveLanguage;
+        Language = Settings.EffectiveInterfaceLanguage;
 
         screens = new ScreenStack(audioPlayer);
         screens.Changed += OnScreensChanged;
@@ -68,6 +70,7 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
     }
 
     public IAssetPreloader AssetPreloader { get; }
+    public IAssetMetadataProvider AssetMetadata => assets;
     public IReadOnlyList<AbstractScreenViewModel> Screens => screens.Screens;
     public AbstractScreenViewModel? RootScreen => screens.Root;
     public AbstractScreenViewModel? TopScreen => screens.Top;
@@ -101,7 +104,9 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
                     Settings.UiSize,
                     Settings.LockCursor,
                     Settings.MovementSpeed,
-                    Settings.Language));
+                    Settings.InterfaceLanguage,
+                    Settings.AudioLanguage,
+                    Settings.BattlePosition));
             }
         }
     }
@@ -161,13 +166,14 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
     public async Task<BattleScreenViewModel?> ShowBattleAsync(WorldScreenViewModel worldScreen)
     {
         GameModel gameModel = worldScreen.GameModel;
+        BattleModel? battle = gameModel.ActiveBattle;
 
-        Debug.Assert(gameModel.ActiveBattle is not null);
+        Debug.Assert(battle is not null);
 
         BattleScreenViewModel? screen = null;
         try
         {
-            screen = new BattleScreenViewModel(gameModel, gameModel.ActiveBattle, this, assets, AssetPreloader, random);
+            screen = new BattleScreenViewModel(gameModel, battle, this, assets, AssetPreloader, random);
 
             await screen.LoadAsync();
 
@@ -193,7 +199,7 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
                 CloseScreen(screen);
             }
 
-            gameModel.DismissBattle();
+            gameModel.DismissBattle(battle);
             StopGame();
             ShowScreen(new ErrorScreenViewModel(Tr("Failed to load battle.\n{0}", ex.Message), Tr("Back"), ShowMainMenuAsync));
 
@@ -273,6 +279,12 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void OpenExitPrompt()
+    {
+        OpenScreen(new ExitPromptViewModel(this));
+    }
+
+    [RelayCommand]
     private void ToggleWindowed()
     {
         IsWindowed = !IsWindowed;
@@ -285,9 +297,9 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
 
     public void UpdateSettings(GameSettings settings)
     {
-        Language language = settings.EffectiveLanguage;
+        Language language = settings.EffectiveInterfaceLanguage;
 
-        if (language != Settings.EffectiveLanguage)
+        if (language != Settings.EffectiveInterfaceLanguage)
         {
             _ = SwitchLanguageAsync(language);
         }
@@ -309,7 +321,9 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
         {
             (IReadOnlyList<GameCampaign> campaigns, IGameTextProvider texts, IGameDefinitionProvider definitions) = data.Value;
 
-            ShowScreen(new CampaignSelectScreenViewModel(this, AssetPreloader, texts, definitions, campaigns));
+            IReadOnlyList<GameCampaign> customCampaigns = await LoadCustomCampaignsAsync();
+
+            ShowScreen(new CampaignSelectScreenViewModel(this, AssetPreloader, texts, definitions, campaigns, customCampaigns));
         }
     }
 
@@ -322,7 +336,9 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
         {
             (IReadOnlyList<GameCampaign> campaigns, IGameTextProvider texts, IGameDefinitionProvider definitions) = data.Value;
 
-            ShowScreen(new ScenarioSelectScreenViewModel(this, AssetPreloader, texts, definitions, campaigns));
+            IReadOnlyList<GameScenario> customScenarios = await LoadCustomScenariosAsync();
+
+            ShowScreen(new ScenarioSelectScreenViewModel(this, AssetPreloader, texts, definitions, campaigns, customScenarios));
         }
     }
 
@@ -340,9 +356,17 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
 
         try
         {
-            (GameSession session, IGameTextProvider texts) = await RunAsync(() => StartScenario(configuration));
+            CustomScenarioFile? customScenario = await LoadCustomScenarioFileAsync(configuration.CustomScenarioId);
+            (GameSession session, IGameTextProvider texts) = await RunAsync(() => StartScenario(configuration, customScenario));
 
-            gameModel = new GameModel(session, texts, log, scheduler);
+            gameModel = new GameModel(session, texts, log, scheduler) { CustomScenarioId = configuration.CustomScenarioId };
+        }
+        catch (CustomScenarioNotFoundException ex)
+        {
+            log.Error("Failed to load scenario.", ex);
+            ShowScreen(new ErrorScreenViewModel(Tr("Failed to load quest.\n{0}", Tr("The custom quest is no longer available.")), Tr("Exit"), Exit));
+
+            return;
         }
         catch (Exception ex)
         {
@@ -357,13 +381,27 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
 
         if (briefingId is not null)
         {
+            AssetAnimationKey? video = TryGetBriefingVideo(gameModel);
+            AssetSoundKey? voice = TryGetBriefingVoice(gameModel);
+            MenuBackgroundViewModel? background;
+
+            if (video is null)
+            {
+                background = MenuBackgroundViewModel.TryCreateRaceSelection(GetViewPlayerRace(gameModel));
+            }
+            else
+            {
+                background = null;
+            }
+
             BriefingScreenViewModel briefingViewModel = new(
                 gameModel.Texts.GetScenarioText(nameId),
                 gameModel.Texts.GetScenarioText(briefingId.Value),
                 new ScenarioTextFormatter(gameModel.Texts.Names),
                 gameModel.Texts.GetScenarioText(objectiveId),
-                MenuBackgroundViewModel.TryCreateRaceSelection(GetViewPlayerRace(gameModel)),
-                TryGetBriefingVoice(gameModel),
+                background,
+                video,
+                voice,
                 audioPlayer,
                 () => BeginGameAsync(gameModel, worldScreen));
 
@@ -375,15 +413,217 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
         }
     }
 
-    private (GameSession Session, IGameTextProvider Texts) StartScenario(GameConfiguration configuration)
+    private static CustomScenarioId? GetCustomScenarioId(GameSaveMetadata metadata)
     {
-        if (configuration.Configuration is not null)
+        if (metadata.CustomScenarioId is not null)
         {
-            return gameLoader.CreateScenario(configuration.ScenarioId, configuration.Configuration, Settings.EffectiveLanguage);
+            CustomScenarioId? id = CustomScenarioId.TryParse(metadata.CustomScenarioId);
+
+            if (id is null)
+            {
+                throw new CustomScenarioNotFoundException(metadata.CustomScenarioId);
+            }
+
+            return id;
         }
         else
         {
-            return gameLoader.LoadScenario(configuration.ScenarioId, worldState: null, Settings.EffectiveLanguage);
+            return null;
+        }
+    }
+
+    private (GameSession Session, IGameTextProvider Texts) StartScenario(GameConfiguration configuration, CustomScenarioFile? customScenario)
+    {
+        if (configuration.Configuration is not null)
+        {
+            return gameLoader.CreateScenario(configuration.ScenarioId, customScenario, configuration.Configuration, Settings.EffectiveInterfaceLanguage);
+        }
+        else
+        {
+            return gameLoader.LoadScenario(configuration.ScenarioId, customScenario, worldState: null, Settings.EffectiveInterfaceLanguage);
+        }
+    }
+
+    public async Task<IReadOnlyList<GameScenario>> ImportCustomScenariosAsync(IReadOnlyList<ScenarioImportFile> files)
+    {
+        LoadingScreenViewModel loadingScreen = new(Tr("Importing quests…"));
+        Language language = Settings.EffectiveInterfaceLanguage;
+        List<GameScenario> scenarios = [];
+        string? error = null;
+
+        OpenScreen(loadingScreen);
+
+        for (int index = 0; index < files.Count && error is null; index++)
+        {
+            ScenarioImportFile file = files[index];
+
+            try
+            {
+                CustomScenarioFile customScenario = CustomScenarioFile.Create(CustomScenarioType.Scenario, file.Data);
+                GameScenario scenario = await RunAsync(() => gameLoader.LoadCustomScenario(customScenario, language));
+
+                await RunAsync(() => gameLoader.LoadScenario(scenario.Id, customScenario, worldState: null, language));
+                await customScenarioStore.SaveAsync(customScenario);
+                scenarios.Add(scenario);
+            }
+            catch (GameDefinitionNotFoundException ex)
+            {
+                log.Error($"Failed to import '{file.Name}'.", ex);
+                error = Tr("Failed to import {0}.\n{1}", file.Name, Tr("This quest uses objects that are not in the base game ({0}).", ex.Id));
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Failed to import '{file.Name}'.", ex);
+                error = Tr("Failed to import {0}.\n{1}", file.Name, ex.Message);
+            }
+        }
+
+        CloseScreen(loadingScreen);
+
+        if (error is not null)
+        {
+            OpenScreen(new ErrorScreenViewModel(error, Tr("Close")));
+        }
+
+        return scenarios;
+    }
+
+    public async Task<IReadOnlyList<GameCampaign>> ImportCustomCampaignsAsync(IReadOnlyList<ScenarioImportFile> files)
+    {
+        LoadingScreenViewModel loadingScreen = new(Tr("Importing sagas…"));
+        Language language = Settings.EffectiveInterfaceLanguage;
+        List<GameCampaign> campaigns = [];
+        string? error = null;
+
+        OpenScreen(loadingScreen);
+
+        for (int index = 0; index < files.Count && error is null; index++)
+        {
+            ScenarioImportFile file = files[index];
+
+            try
+            {
+                CustomScenarioFile customScenario = CustomScenarioFile.Create(CustomScenarioType.Campaign, file.Data);
+                GameCampaign campaign = await RunAsync(() => gameLoader.LoadCustomCampaign(customScenario, language));
+
+                foreach (GameScenario scenario in campaign.Scenarios)
+                {
+                    await RunAsync(() => gameLoader.LoadScenario(scenario.Id, customScenario, worldState: null, language));
+                }
+
+                await customScenarioStore.SaveAsync(customScenario);
+                campaigns.Add(campaign);
+            }
+            catch (GameDefinitionNotFoundException ex)
+            {
+                log.Error($"Failed to import '{file.Name}'.", ex);
+                error = Tr("Failed to import {0}.\n{1}", file.Name, Tr("This saga uses objects that are not in the base game ({0}).", ex.Id));
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Failed to import '{file.Name}'.", ex);
+                error = Tr("Failed to import {0}.\n{1}", file.Name, ex.Message);
+            }
+        }
+
+        CloseScreen(loadingScreen);
+
+        if (error is not null)
+        {
+            OpenScreen(new ErrorScreenViewModel(error, Tr("Close")));
+        }
+
+        return campaigns;
+    }
+
+    public async Task<bool> TryDeleteCustomScenarioAsync(CustomScenarioId id)
+    {
+        try
+        {
+            await customScenarioStore.DeleteAsync(id);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Error("Failed to delete the custom quest.", ex);
+            OpenScreen(new ErrorScreenViewModel(Tr("Failed to delete the custom quest.\n{0}", ex.Message), Tr("Close")));
+
+            return false;
+        }
+    }
+
+    private async Task<IReadOnlyList<GameScenario>> LoadCustomScenariosAsync()
+    {
+        Language language = Settings.EffectiveInterfaceLanguage;
+        List<GameScenario> scenarios = [];
+
+        foreach (CustomScenarioFile file in await EnumerateCustomScenariosAsync(CustomScenarioType.Scenario))
+        {
+            try
+            {
+                scenarios.Add(await RunAsync(() => gameLoader.LoadCustomScenario(file, language)));
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Failed to load the custom quest '{file.Id}'.", ex);
+            }
+        }
+
+        return scenarios;
+    }
+
+    private async Task<IReadOnlyList<GameCampaign>> LoadCustomCampaignsAsync()
+    {
+        Language language = Settings.EffectiveInterfaceLanguage;
+        List<GameCampaign> campaigns = [];
+
+        foreach (CustomScenarioFile file in await EnumerateCustomScenariosAsync(CustomScenarioType.Campaign))
+        {
+            try
+            {
+                campaigns.Add(await RunAsync(() => gameLoader.LoadCustomCampaign(file, language)));
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Failed to load the custom saga '{file.Id}'.", ex);
+            }
+        }
+
+        return campaigns;
+    }
+
+    private async Task<IReadOnlyList<CustomScenarioFile>> EnumerateCustomScenariosAsync(CustomScenarioType type)
+    {
+        try
+        {
+            return await customScenarioStore.EnumerateAsync(type);
+        }
+        catch (Exception ex)
+        {
+            log.Error("Failed to list custom quests.", ex);
+
+            return [];
+        }
+    }
+
+    private async Task<CustomScenarioFile?> LoadCustomScenarioFileAsync(CustomScenarioId? id)
+    {
+        if (id is not null)
+        {
+            CustomScenarioId customScenarioId = id.Value;
+            CustomScenarioFile? file = await customScenarioStore.TryLoadAsync(customScenarioId);
+
+            if (file is null)
+            {
+                throw new CustomScenarioNotFoundException(customScenarioId.Value);
+            }
+
+            return file;
+        }
+        else
+        {
+            return null;
         }
     }
 
@@ -475,11 +715,25 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
         WorldPlayer player = snapshot.WorldState.Players[snapshot.ViewPlayerId];
         LordDefinition lord = gameModel.Definitions.GetLord(player.LordId);
         ScenarioConfiguration configuration = new(
-            [new ScenarioPlayerConfiguration(player.Race, lord.Category, player.FaceVariant, null, LeaderName: null)],
+            [new ScenarioPlayerConfiguration(player.Race, lord.Category, player.FaceVariant, null, LeaderName: "")],
             snapshot.WorldState.Difficulty,
             scenarioLeader);
 
-        await StartGameCommand.ExecuteAsync(new GameConfiguration(scenarioId.Value, configuration));
+        await StartGameCommand.ExecuteAsync(new GameConfiguration(scenarioId.Value, configuration, gameModel.CustomScenarioId));
+    }
+
+    private AssetAnimationKey? TryGetBriefingVideo(GameModel gameModel)
+    {
+        AssetAnimationKey key = new AssetAnimationKey.BriefingVideo(new ScenarioId(gameModel.ScenarioId));
+
+        if (assets.GetOptionalAnimationMetadata(key) is not null)
+        {
+            return key;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     private AssetSoundKey? TryGetBriefingVoice(GameModel gameModel)
@@ -544,10 +798,12 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (activeGame is not null && activeGame.Snapshot.WorldState != savedState)
+        if (activeGame is not null &&
+            activeGame.Snapshot.WorldState != savedState &&
+            !activeGame.Snapshot.IsGameEnded)
         {
             OpenScreen(new ConfirmPromptViewModel(
-                Tr("Load game"),
+                TrSpans("Load game"),
                 TrSpans("Do you want to load \"{0}\"? Unsaved progress will be lost.", entry.Metadata.Value.Name),
                 Tr("Load"),
                 ConfirmPromptType.Primary,
@@ -582,9 +838,18 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            (GameSession session, IGameTextProvider texts) = await RunAsync(() => gameLoader.LoadScenario(save.Metadata.ScenarioId, save.WorldState, Settings.EffectiveLanguage));
+            CustomScenarioId? customScenarioId = GetCustomScenarioId(save.Metadata);
+            CustomScenarioFile? customScenario = await LoadCustomScenarioFileAsync(customScenarioId);
+            (GameSession session, IGameTextProvider texts) = await RunAsync(() => gameLoader.LoadScenario(save.Metadata.ScenarioId, customScenario, save.WorldState, Settings.EffectiveInterfaceLanguage));
 
-            gameModel = new GameModel(session, texts, log, scheduler);
+            gameModel = new GameModel(session, texts, log, scheduler) { CustomScenarioId = customScenarioId };
+        }
+        catch (CustomScenarioNotFoundException ex)
+        {
+            log.Error("Failed to load saved game.", ex);
+            ShowScreen(new ErrorScreenViewModel(Tr("Failed to load saved game.\n{0}", Tr("The custom quest is no longer available.")), Tr("Back"), ShowMainMenuAsync));
+
+            return;
         }
         catch (Exception ex)
         {
@@ -667,7 +932,8 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
             gameModel.ScenarioName,
             state.TurnInfo.TurnNumber,
             DateTimeOffset.Now,
-            clientVersion.Serialize());
+            clientVersion.Serialize(),
+            gameModel.CustomScenarioId?.Value);
 
         try
         {
@@ -714,7 +980,7 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task QuickLoadAsync()
     {
-        if (TopScreen is LoadingScreenViewModel)
+        if (TopScreen is LoadingScreenViewModel or ConfirmPromptViewModel)
         {
             return;
         }
@@ -745,7 +1011,8 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
             gameModel.ScenarioName,
             state.TurnInfo.TurnNumber,
             DateTimeOffset.Now,
-            clientVersion.Serialize());
+            clientVersion.Serialize(),
+            gameModel.CustomScenarioId?.Value);
 
         try
         {
@@ -809,7 +1076,7 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
 
         try
         {
-            return await RunAsync(() => gameLoader.LoadCampaigns(Settings.EffectiveLanguage));
+            return await RunAsync(() => gameLoader.LoadCampaigns(Settings.EffectiveInterfaceLanguage));
         }
         catch (Exception ex)
         {
@@ -831,7 +1098,13 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
                 WorldRenderComposer renderComposer = new(gameModel.Definitions, gameModel.Scenario, assets);
                 WorldRenderState renderState = renderComposer.Compose(renderRequest);
                 WorldPlayer viewPlayer = snapshot.WorldState.Players[snapshot.ViewPlayerId];
-                CapitalSceneViewModel? capitalScene = CapitalSceneViewModel.Create(viewPlayer.Race, viewPlayer.Buildings.Acquired, constructedBuildingId: null);
+                CapitalSceneViewModel? capitalScene = CapitalSceneViewModel.Create(
+                    assets,
+                    viewPlayer.Race,
+                    viewPlayer.Buildings.Acquired,
+                    constructedBuildingId: null,
+                    gameModel.Definitions,
+                    gameModel.Texts);
 
                 return WorldAssetPreloadPlan.BuildWorld(renderState, capitalScene);
             });
@@ -900,7 +1173,8 @@ internal sealed partial class GameViewModel : ObservableObject, IDisposable
     {
         try
         {
-            IGameTextProvider texts = await RunAsync(() => gameLoader.LoadTexts(gameModel.ScenarioId, language));
+            CustomScenarioFile? customScenario = await LoadCustomScenarioFileAsync(gameModel.CustomScenarioId);
+            IGameTextProvider texts = await RunAsync(() => gameLoader.LoadTexts(gameModel.ScenarioId, customScenario, language));
 
             if (activeGame == gameModel)
             {

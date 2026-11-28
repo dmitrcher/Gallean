@@ -14,7 +14,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid Background="Transparent">
+  <Grid Background="Transparent" local:Backdrop.CloseCommand="{Binding Screen.CloseCommand}">
     <Grid ColumnDefinitions="*,24,*" MaxWidth="960" MaxHeight="720" Margin="18">
 
       <ContentControl Grid.Column="0" Classes="ornament-panel">
@@ -67,7 +67,7 @@
                                TextWrapping="Wrap"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
-                               IsVisible="{Binding GainText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                               local:TextLines.MinLines="1" />
                     <local:BarVisual Classes="trainer-experience experience"
                                      Classes.maximum="{Binding IsMaximumLevel}"
                                      Classes.pending="{Binding IsPendingUpgrade}"

@@ -7,7 +7,6 @@ namespace Gallean.Client;
 internal sealed partial class MageTabViewModel
     : ManagementTabViewModel, IUnitGridSelectionProvider, IDragDropProvider, IDragDropHost
 {
-    private readonly ManagementScreenViewModel screen;
     private readonly WorldSiteId siteId;
     private readonly WorldStackId stackId;
     private readonly UnitGridSelectionViewModel unitSelection;
@@ -16,7 +15,7 @@ internal sealed partial class MageTabViewModel
     public MageTabViewModel(GameModel gameModel, GameViewModel gameViewModel, ManagementScreenViewModel screen, WorldSiteId siteId, WorldStackId stackId)
         : base(gameModel, gameViewModel)
     {
-        this.screen = screen;
+        Screen = screen;
         this.siteId = siteId;
         this.stackId = stackId;
 
@@ -29,6 +28,7 @@ internal sealed partial class MageTabViewModel
         RegisterSnapshotGatedCommands(LearnCommand);
     }
 
+    public ManagementScreenViewModel Screen { get; }
     public override string TabHeader => Tr("Mage tower");
     public override AssetSpriteKey.SiteImage SiteImageKey { get; } = new(AssetAnimationKey.SiteType.Mage);
 
@@ -146,15 +146,15 @@ internal sealed partial class MageTabViewModel
     {
         if (WorldState.Sites.GetValueOrDefault(siteId) is not WorldMageSite site)
         {
-            screen.Close();
+            Screen.Close();
             return;
         }
 
         if (!WorldState.Stacks.TryGetValue(stackId, out WorldStack? stack) ||
             stack.OwnerId != ViewPlayerId ||
-            stack.Position != site.Entrance)
+            !site.IsEntranceAt(stack.Position))
         {
-            screen.Close();
+            Screen.Close();
             return;
         }
 
@@ -167,7 +167,7 @@ internal sealed partial class MageTabViewModel
 
         SiteTitle = GameModel.Texts.GetScenarioText(site.TitleTextId);
         SiteGreeting = GameModel.Texts.GetScenarioText(site.GreetingTextId);
-        Stack.Update(stack, showsPurchaseHints: false, BuildUnitHighlight(stack));
+        Stack.Update(stack, ResolveStackInfo(), showsPurchaseHints: false, BuildUnitHighlight(stack));
 
         Spells = BuildSpells(info);
         Offer = BuildOffer(info);
@@ -203,6 +203,21 @@ internal sealed partial class MageTabViewModel
         }
 
         return positions;
+    }
+
+    private WorldGetStackInfoCommand.Result ResolveStackInfo()
+    {
+        ICommandResult<WorldCommandError, WorldEvent, WorldGetStackInfoCommand.Result> result =
+            GameModel.World.DryRunCommand(new WorldGetStackInfoCommand(stackId));
+
+        if (result.Failed)
+        {
+            return new WorldGetStackInfoCommand.Result([], OccupiedLeadership: 0, TotalLeadership: 0);
+        }
+        else
+        {
+            return result.Data;
+        }
     }
 
     private WorldGetMageInfoCommand.Result ResolveMageInfo()
@@ -249,8 +264,9 @@ internal sealed partial class MageTabViewModel
     {
         WorldResourceSet resources = WorldState.Players[ViewPlayerId].Resources;
         List<MageSpellItemViewModel> result = [];
+        IEnumerable<WorldGetMageInfoCommand.Spell> spells = info.Spells.OrderBy(spell => spell.Cost, OfferPriceComparer.Descending);
 
-        foreach (WorldGetMageInfoCommand.Spell spell in info.Spells)
+        foreach (WorldGetMageInfoCommand.Spell spell in spells)
         {
             if (spell.Error == WorldCommandError.SpellAlreadyKnown)
             {

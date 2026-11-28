@@ -72,11 +72,24 @@ public sealed record WorldCreateRodCommand(
             return WorldCommandResult.Fail(WorldCommandError.TargetUnpassable);
         }
 
+        if (cell.Feature is WorldMapFeature.Forest or WorldMapFeature.Road)
+        {
+            return WorldCommandResult.Fail(WorldCommandError.RodInvalidLocation);
+        }
+
         if (plan.HasStructureAt(TargetPosition) ||
             plan.GetStackAt(TargetPosition) is not null ||
             plan.GetBagAt(TargetPosition) is not null)
         {
             return WorldCommandResult.Fail(WorldCommandError.TargetOccupied);
+        }
+
+        foreach (WorldPosition position in ScenarioLocationCalculator.EnumerateTiles(TargetPosition, 1, state.Map))
+        {
+            if (plan.GetFortificationAt(position) is not null)
+            {
+                return WorldCommandResult.Fail(WorldCommandError.RodInvalidLocation);
+            }
         }
 
         WorldPlayerId? landOwnerId = plan.GetLandOwner(TargetPosition);

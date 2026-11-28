@@ -19,14 +19,15 @@
                        Foreground="{StaticResource PrimaryTextBrush}"
                        TextWrapping="Wrap" />
             <TextBlock Text="{Binding LevelText}" Classes="caption" Foreground="{StaticResource SecondaryTextBrush}" />
-            <ContentControl Content="{Binding Status}" Classes="caption" Foreground="{StaticResource PrimaryTextBrush}" />
+            <ContentControl Content="{Binding Status.Price}" Classes="caption" Foreground="{StaticResource PrimaryTextBrush}" />
+            <ContentControl Content="{Binding Status}" Classes="caption" IsVisible="{Binding Status.IsReasonVisible}" />
           </StackPanel>
         </Grid>
       </Button>
     </DataTemplate>
   </UserControl.Resources>
 
-  <Grid Background="Transparent">
+  <Grid Background="Transparent" local:Backdrop.CloseCommand="{Binding Screen.CloseCommand}">
     <Grid ColumnDefinitions="*,24,*" MaxWidth="960" MaxHeight="720" Margin="18">
 
       <ContentControl Grid.Column="0" Classes="ornament-panel">

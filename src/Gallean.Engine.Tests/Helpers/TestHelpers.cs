@@ -27,7 +27,7 @@ internal static class TestHelpers
             Category: UnitCategory.Soldier,
             LeaderCategory: null,
             Race: WorldRace.Human,
-            Subrace: WorldSubraceType.Human,
+            Subrace: WorldSubraceType.Neutral,
             IsMale: true,
             DeathAnimation: UnitDeathAnimation.Human,
             IsLarge: false,
@@ -153,7 +153,7 @@ internal static class TestHelpers
     {
         return new UnitGrid<ScenarioStackTemplateUnit>.Builder()
             .Place(
-                new ScenarioStackTemplateUnit(definition.Id, definition.MaxHitpoints, definition.Level, []),
+                new ScenarioStackTemplateUnit(definition.Id, definition.MaxHitpoints, definition.Level, [], null),
                 GridPosition.FrontBottom,
                 definition.IsLarge)
             .Build();

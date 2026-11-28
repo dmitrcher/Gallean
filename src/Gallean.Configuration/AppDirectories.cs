@@ -2,7 +2,8 @@ namespace Gallean.Configuration;
 
 public static class AppDirectories
 {
-    private static string LocalApplicationData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static string LocalApplicationData { get; } =
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
 
     public static string Root { get; private set; } = Path.Combine(LocalApplicationData, "Gallean");
     public static string Assets => Path.Combine(Root, "Assets");
@@ -14,6 +15,7 @@ public static class AppDirectories
     public static string Logs => Path.Combine(Root, "Logs");
     public static string OriginalAssets => Path.Combine(Root, "OriginalAssets");
     public static string Saves => Path.Combine(Root, "Saves");
+    public static string Scenarios => Path.Combine(Root, "Scenarios");
 
     /// <summary>
     /// Moves all application data to another folder. Platforms without a user-visible local application data

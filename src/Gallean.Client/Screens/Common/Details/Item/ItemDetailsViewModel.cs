@@ -9,11 +9,11 @@ internal sealed record ItemDetailsViewModel(
     string CategoryText,
     string Description,
     ItemAttackViewModel? Attack,
-    IReadOnlyList<ItemSummonViewModel> Summons,
+    IReadOnlyList<SummonViewModel> Summons,
     IReadOnlyList<StatRowViewModel> Stats,
     string? SpellEffect,
     OfferPriceViewModel? CastingCost,
-    ResourceSetViewModel Value)
+    ResourceSetViewModel? Value)
 {
     public bool Equals(ItemDetailsViewModel? other)
     {
@@ -62,17 +62,28 @@ internal sealed record ItemDetailsViewModel(
             castingCostViewModel = null;
         }
 
+        ResourceSetViewModel? valueViewModel;
+
+        if (definition.Value != WorldResourceSet.Empty)
+        {
+            valueViewModel = new ResourceSetViewModel(definition.Value, ResourceSetProjection.All);
+        }
+        else
+        {
+            valueViewModel = null;
+        }
+
         return new ItemDetailsViewModel(
             ItemIconResolver.Resolve(definitions, definitionId),
             ItemFormatter.FormatName(definitions, texts, definitionId, charges),
             ItemFormatter.FormatCategory(definition.Category),
             ItemFormatter.FormatDescription(definitions, texts, definitionId),
             CreateAttack(attack),
-            CreateSummons(attack, definitions, texts),
+            CreateSummons(definition, attack, definitions, texts),
             stats,
             GetSpellEffect(definition, definitions, texts),
             castingCostViewModel,
-            new ResourceSetViewModel(definition.Value, ResourceSetProjection.All));
+            valueViewModel);
     }
 
     public override int GetHashCode()
@@ -153,25 +164,49 @@ internal sealed record ItemDetailsViewModel(
         }
     }
 
-    private static IReadOnlyList<ItemSummonViewModel> CreateSummons(
+    private static IReadOnlyList<SummonViewModel> CreateSummons(
+        ItemDefinition definition,
         UnitAttackDefinition? attack,
         IGameDefinitionProvider definitions,
         IGameTextProvider texts)
     {
-        if (attack is null)
-        {
-            return [];
-        }
+        List<SummonViewModel> summons = [];
 
-        List<ItemSummonViewModel> summons = [];
-
-        foreach (UnitDefinitionId unitId in attack.SummonUnitIds)
+        foreach (UnitDefinitionId unitId in GetSummonUnitIds(definition, attack, definitions))
         {
             UnitDefinition unit = definitions.GetUnit(unitId);
 
-            summons.Add(ItemSummonViewModel.Create(unit, texts));
+            summons.Add(SummonViewModel.Create(unit, texts));
         }
 
         return summons;
+    }
+
+    private static IReadOnlyList<UnitDefinitionId> GetSummonUnitIds(
+        ItemDefinition definition,
+        UnitAttackDefinition? attack,
+        IGameDefinitionProvider definitions)
+    {
+        if (attack is not null)
+        {
+            return attack.SummonUnitIds;
+        }
+        else if (definition.Effect is SpellItemEffect effect)
+        {
+            WorldSpellDefinition spell = definitions.GetSpell(effect.SpellId);
+
+            if (spell.Effect is WorldSummonStackSpellEffect summon)
+            {
+                return [summon.Unit];
+            }
+            else
+            {
+                return [];
+            }
+        }
+        else
+        {
+            return [];
+        }
     }
 }

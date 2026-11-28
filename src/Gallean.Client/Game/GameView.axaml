@@ -12,6 +12,7 @@
         Height="768"
         MinWidth="1280"
         MinHeight="720"
+        TransparencyLevelHint="None"
         Background="{StaticResource WindowBackgroundBrush}">
 
   <local:GameSurface x:Name="Surface" />

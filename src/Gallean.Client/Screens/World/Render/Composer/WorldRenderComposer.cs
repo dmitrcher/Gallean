@@ -64,7 +64,7 @@ internal sealed partial class WorldRenderComposer(
         IReadOnlyList<MapObject> mapObjects = mapObjectsPart.Resolve(new MapObjects.Input(landmarks, mountains, sites, mapFeatures, resourceNodes, rods, tombs, bags, fortifications));
         IReadOnlyList<ObjectiveMarker> objectiveMarkers = objectivesPart.Resolve(new Objectives.Input(objectives, visibility, animatedStackId));
         IReadOnlyList<AmbientSound> ambientSounds = ambientSoundsPart.Resolve(new AmbientSounds.Input(state.Fortifications, state.Landmarks, state.Sites, state.ResourceNodes, playerRaces, visibility));
-        MinimapState minimap = minimapPart.Resolve(new Minimap.Input(state.Map, state.Fortifications, state.Stacks, playerRaces, visibility, request.ViewPlayerId, request.FogEnabled));
+        MinimapState minimap = minimapPart.Resolve(new Minimap.Input(state.Map, state.Fortifications, state.Sites, state.ResourceNodes, state.Stacks, playerRaces, visibility, request.ViewPlayerId, request.FogEnabled));
 
         ReachOverlay? reach = null;
         List<Highlight> highlights = [];
@@ -321,6 +321,27 @@ internal sealed partial class WorldRenderComposer(
                 GetCursorScale(hoverStack, definitions)));
         }
 
+        if (selected is not null &&
+            selected.OwnerId == request.ViewPlayerId &&
+            request.Cursor.HoverTarget is { } hoverTarget &&
+            request.State.Map.IsValidPosition(hoverTarget) &&
+            visibility.IsRevealed(hoverTarget) &&
+            !plan.IsObstacleAt(hoverTarget) &&
+            hoverTarget != selected.Position &&
+            hoverTarget != destination?.Position &&
+            hoverTarget != request.Cursor.HoverObject)
+        {
+            WorldStack? targetStack = plan.GetStackAt(hoverTarget);
+            Layer layer = targetStack is null ? Layer.TileHighlight : Layer.SymbolStackHighlight;
+
+            cursors.Add(new Cursor(
+                hoverTarget,
+                GetDepth(hoverTarget, layer),
+                Theme.World.HoverCursorInnerColor,
+                Theme.World.HoverCursorOuterColor,
+                GetCursorScale(targetStack, definitions)));
+        }
+
         if (destination is not null && visibility.IsRevealed(destination.Position))
         {
             WorldStack? stack = plan.GetStackAt(destination.Position);
@@ -533,9 +554,17 @@ internal sealed partial class WorldRenderComposer(
         {
             totalCost += segment.Cost;
 
-            if (segment.End == hostileTarget)
+            if (segment.Turn > 0)
+            {
+                steps.Add(new PathStep(segment.End, Theme.World.Path.UnreachedInnerColor, Theme.World.Path.UnreachedOuterColor, FormatCost(totalCost)));
+            }
+            else if (segment.End == hostileTarget)
             {
                 steps.Add(new PathStep(segment.End, Theme.World.Path.AttackInnerColor, Theme.World.Path.AttackOuterColor, FormatCost(totalCost)));
+            }
+            else if (selection.Encounter is WorldPathEncounter.Site && segment.End == selection.Destination)
+            {
+                steps.Add(new PathStep(segment.End, Theme.World.Path.ValidInnerColor, Theme.World.Path.ValidOuterColor, FormatCost(totalCost)));
             }
             else
             {
